@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}</style></head><body><title>Huddle First Prototype</title>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Huddle First</title><style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}</style></head><body><title>Huddle First Prototype</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
@@ -588,15 +588,18 @@ input.field[type="date"]::-webkit-date-and-time-value,input.field[type="time"]::
 .mbar{display:none;align-items:center;gap:10px;min-height:56px;border-bottom:.5px solid var(--sep);background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 .mbar-btn{width:44px;height:44px;border-radius:12px;border:.5px solid var(--sep);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center}
 .mbar-title{font-weight:700;font-size:17px}
-.scrim{display:none}
+.nav-scrim{display:none}
 @media (max-width:860px){
   .side{position:fixed;left:0;top:0;bottom:0;width:min(300px,86vw);transform:translateX(-102%);transition:transform .25s ease;box-shadow:12px 0 40px rgba(0,0,0,.2)}
   .app-shell.nav-open .side{transform:none}
-  .app-shell.nav-open .scrim{display:block;position:fixed;inset:0;background:rgba(20,20,40,.4);z-index:35}
+  .app-shell.nav-open .nav-scrim{display:block;position:fixed;inset:0;background:rgba(20,20,40,.4);z-index:35}
   .side-close{display:inline-flex}
   .mbar{display:flex}
 }
 @media (prefers-reduced-motion: reduce){.side{transition:none}}
+.demo-pill{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:90;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:#1C1B3A;color:#fff;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(20,20,60,.35);cursor:pointer}
+.demo-pill:hover{background:#2D2B55}
+.demo-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4}
 </style>
 
 <div id="app"></div>
@@ -2533,7 +2536,7 @@ const orgActive = () => ORG.dir.length > 0;
 // Organization admins (Level 1): any number of emails pinned in the organization settings.
 const MAX_ADMINS = Infinity;
 const orgAdmins = () => ((ORG.settings || {}).admins || []).map(e => String(e).toLowerCase());
-const amAdmin = () => !S.live ? true : (!!S.me.email && orgAdmins().includes(S.me.email));
+const amAdmin = () => !S.live ? (DEMO.role ? DEMO.role === 'admin' : true) : (!!S.me.email && orgAdmins().includes(S.me.email));
 // School admins: scoped to one school, not counted toward the district limit.
 const schoolAdmins = () => ((ORG.settings || {}).schoolAdmins || []);
 function mySchool(){ return null; } // building-level access is the regular staff dashboard; there is no separate school admin role
@@ -3487,11 +3490,11 @@ function wizDone(){
 
 /* ================= Huddle First team console (owner only) ================= */
 const TEAM = {apps:[], statuses:{}, w9:null};
-const amTeam = () => !S.live || !!S.me.isOwner;
+const amTeam = () => S.live ? !!S.me.isOwner : (DEMO.role ? DEMO.role === 'team' : true);
 function subscribeTeam(){
   DB.doc('orgfiles/hfw9').onSnapshot(sn => { const d = sn && sn.data && sn.data(); TEAM.w9 = d && d.id ? d : null; if (S.screen === 'team') drawTeam(); if (S.screen === 'create' && CR && CR.step === 4){ S.ui.layoutKey = null; render(); } }, onDbErr);
   DB.collection('orgappstatus').onSnapshot(q => { TEAM.statuses = {}; q.docs.forEach(d => TEAM.statuses[d.id] = d.data()); if (S.screen === 'signin') S.ui.layoutKey = null; scheduleRender(); }, onDbErr);
-  if (amTeam() && (S.me.canEdit || !S.live)) DB.collection('orgapps').onSnapshot(q => { TEAM.apps = q.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => b.at - a.at); if (S.screen === 'team') drawTeam(); }, onDbErr);
+  if (!S.live || (amTeam() && S.me.canEdit)) DB.collection('orgapps').onSnapshot(q => { TEAM.apps = q.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => b.at - a.at); if (S.screen === 'team') drawTeam(); }, onDbErr);
 }
 function teamView(){
   return navShell('team', 'Huddle First team', el('main', {class:'stage', id:'stage'}, el('div', {class:'adm gutter'},
@@ -3623,7 +3626,7 @@ function isStudentMe(){ const d = dirByEmail(S.me.email); return !!(d && d.kind 
 function needsActivation(){
   if (!signedIn() || !ORG.pubLoaded || !ACT.loaded) return false;
   if (!ORG.settings.codeHash) return false;          // no organization code issued yet
-  if (amAdmin() || (S.live && amTeam())) return false; // admins and the Huddle First team
+  if (amAdmin() || amTeam()) return false; // admins and the Huddle First team
   if (isStudentMe()) return false;                   // students never need a license
   return !myActivation();
 }
@@ -3774,10 +3777,10 @@ function sideNav(active){
     if (k === 'huddles' && !orgActive() && !myClasses().length) label = 'My Huddles';
     nav.append(item(k, label, ic, () => setTab(k), counts[k]));
   });
-  if (canConsole() || (S.live && amTeam())){
+  if (canConsole() || amTeam()){
     nav.append(el('div', {class:'side-sec', text:'Admin'}));
     if (canConsole()) nav.append(item('admin', 'Admin console', 'shield', () => { const sh = document.querySelector('.app-shell'); if (sh) sh.classList.remove('nav-open'); try { location.hash = 'admin'; } catch(e){ openAdmin(); } }));
-    if (S.live && amTeam()) nav.append(item('team', 'Huddle First team', 'gear', () => { try { location.hash = 'team'; } catch(e){ openTeam(); } }));
+    if (amTeam()) nav.append(item('team', 'Huddle First team', 'gear', () => { try { location.hash = 'team'; } catch(e){ openTeam(); } }));
   }
   nav.append(el('div', {style:'flex:1;min-height:16px'}));
   const d = dirByEmail(S.me.email);
@@ -3791,7 +3794,7 @@ function navShell(active, title, content){
   const bar = el('header', {class:'mbar gutter'},
     el('button', {type:'button', class:'mbar-btn', id:'menuBtn', 'aria-label':'Open menu', html:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>', onclick:() => shell.classList.add('nav-open')}),
     el('span', {class:'mbar-title', text:title}));
-  const scrim = el('div', {class:'scrim', onclick:() => shell.classList.remove('nav-open')});
+  const scrim = el('div', {class:'nav-scrim', onclick:() => shell.classList.remove('nav-open')});
   shell.append(sideNav(active), scrim, el('div', {class:'app-main'}, bar, content));
   return shell;
 }
@@ -3829,11 +3832,112 @@ async function loadSample(){
   S.ui.layoutKey = null; render();
 }
 function sampleCard(){
-  if (lsGet('hf.sample') || !(S.me.canEdit || !S.live)) return null;
+  if (!S.live || lsGet('hf.sample') || !S.me.canEdit) return null;
   return el('div', {class:'group', style:'padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between'},
     el('div', {class:'stack', style:'gap:2px;min-width:220px;flex:1'}, el('b', {text:'Want to click through everything?'}),
       el('span', {class:'muted small', text:'Load a sample school district with staff, students, classes, a license code and a few huddles. Use made-up data only.'})),
     btn('Load sample data', {kind:'accent', id:'sampleBtn', onClick:loadSample}));
+}
+
+/* ================= demo mode (off claude.ai): fake organizations and a role switcher ================= */
+const DEMO = {role:null, seeded:false};
+const DOM = 'lincolnusd.org';
+const DEMO_ROLES = {
+  team:{key:'demo-team', email:'you@wehuddlefirst.com', name:'You', label:'Huddle First team', sub:'Reviews and approves new organizations'},
+  admin:{key:'demo-admin', email:'dana.reyes@' + DOM, name:'Dana Reyes', label:'Organization admin · Level 1', sub:'Lincoln Unified · Director of Technology'},
+  teacher:{key:'demo-ana', email:'ana.rivera@' + DOM, name:'Ana Rivera', label:'Teacher · Level 2', sub:'Lincoln High · license active, 3 classes'},
+  newteacher:{key:'demo-cara', email:'cara.lee@' + DOM, name:'Cara Lee', label:'New teacher · Level 2', sub:'Lincoln High · hasn’t activated a license yet'},
+  student:{key:'demo-maya', email:'maya.diaz@' + DOM, name:'Maya Diaz', label:'Student', sub:'Grade 10 · joins huddles she’s invited to'}};
+function demoIdentity(r){
+  const p = DEMO_ROLES[r]; DEMO.role = r;
+  S.me.key = p.key; S.me.email = p.email; S.me.profileName = p.name; S.me.canEdit = true; S.me.isOwner = r === 'team';
+  Object.values(DEMO_ROLES).forEach(x => S.profiles[x.key] = {id:x.key, name:x.name, email:x.email});
+}
+function demoSwitch(r){
+  demoIdentity(r); lsSet('hf.demoRole', r);
+  if (signedIn()) lsSet('hf.signin', JSON.stringify({provider:'google', email:S.me.email, name:S.me.profileName, at:now()}));
+  ORG.preview = null; closeSheet(true);
+  if (S.screen === 'signin'){ S.ui.layoutKey = null; render(); } else goHome();
+  toast('You’re now ' + DEMO_ROLES[r].name + ' (' + DEMO_ROLES[r].label + ').');
+}
+async function demoSeed(){
+  const day = 86400000;
+  Object.keys(DEMO_ROLES).forEach(k => lsSet('hf.recent.' + k, ''));
+  demoIdentity('admin');
+  await saveOrgSettings({name:'Lincoln Unified School District', type:'school', state:'Ohio', domains:[DOM], admins:[DEMO_ROLES.admin.email], status:'active', schools:['Lincoln High', 'Washington Middle'], seats:40, policiesReviewed:true});
+  const staff = [['Dana Reyes','dana.reyes','admin','Director of Technology','Office'],['Ana Rivera','ana.rivera','teacher','Science teacher','Science'],['Marcus Okafor','marcus.okafor','teacher','Biology teacher','Science'],
+    ['Cara Lee','cara.lee','teacher','Math teacher','Math'],['Pat Moss','pat.moss','support','Paraprofessional','Special Education'],['Ty Fox','ty.fox','support','Tutor','Math']]
+    .map(([name, u, role, title, dept]) => ({id:u + '@' + DOM, email:u + '@' + DOM, name, role, title, dept, school:'Lincoln High'}));
+  const names = ['Maya Diaz','Leo Park','Zoe Kim','Ava Brooks','Noah Singh','Mia Chen','Eli Grant','Ivy Patel','Sam Ortiz','Rosa Nguyen','Ben Walsh','Kai Ahmed'];
+  const students = names.map((name, i) => ({id:String(1000100 + i), sasid:String(1000100 + i), name, email:name.toLowerCase().replace(' ', '.') + '@' + DOM, grad:'2028', grade:'10', school:'Lincoln High'}));
+  const ids = students.map(s => s.id), ana = DEMO_ROLES.teacher.email, cara = DEMO_ROLES.newteacher.email;
+  const classes = [{id:'BIO-1', name:'Biology', period:'1', term:'Fall', teacher:ana, school:'Lincoln High', students:ids.slice(0, 6)},
+    {id:'BIO-3', name:'Biology', period:'3', term:'Fall', teacher:ana, school:'Lincoln High', students:ids.slice(0, 10)},
+    {id:'ADV-7', name:'Advisory', period:'7', term:'Fall', teacher:ana, school:'Lincoln High', students:ids.filter((_, i) => i % 2 === 0)},
+    {id:'ALG-2', name:'Algebra II', period:'2', term:'Fall', teacher:cara, school:'Lincoln High', students:ids.slice(0, 8)}];
+  const start = now() - 60 * day, end = new Date(start); end.setFullYear(end.getFullYear() + 3);
+  await saveStaff(staff); await saveStudents(students);
+  await saveAdminSettings({classes, seats:40, price:80, contract:{appId:'demo', start, end:end.getTime(), termYears:3, etfShare:.5, annual:3200, signedBy:{name:'Dana Reyes', title:'Director of Technology', at:start}, contact:{name:'Dana Reyes', title:'Director of Technology', email:DEMO_ROLES.admin.email, phone:''}}});
+  await publishDirectory(); await issueCode();
+  for (const e of [ana, 'marcus.okafor@' + DOM, 'pat.moss@' + DOM]) await put('orgact/a:' + e, {email:e, name:'', at:now() - 20 * day, active:true, codeVersion:1});
+  await logAdmin('Huddle First approved the agreement and issued the license code');
+  // Ana's huddles
+  demoIdentity('teacher');
+  const at = (d, h) => { const x = new Date(now() + d * day); x.setHours(h, 0, 0, 0); return x.getTime(); };
+  const maya = DEMO_ROLES.student.email;
+  await createHuddle({name:'Water cycle brainstorm', template:'brainstorm', invited:['email:' + maya, 'email:leo.park@' + DOM]});
+  await createHuddle({name:'Ecosystems KWL', template:'kwl', classroom:true, invited:['email:' + maya]});
+  await createHuddle({name:'Science dept retro', template:'retro', invited:['email:marcus.okafor@' + DOM, 'email:' + cara]});
+  await createHuddle({name:'Biology · Period 3 lab', started:false, scheduledAt:at(1, 9), durationMin:50, classroom:true, invited:classes[1].students.map(id => 'email:' + students.find(s => s.id === id).email)});
+  await createHuddle({name:'Grade 10 team planning', started:false, scheduledAt:at(2, 15), durationMin:45, invited:['email:marcus.okafor@' + DOM, 'email:' + cara]});
+  // two organizations waiting for the Huddle First team
+  const app = (o) => Object.assign({status:'pending', at:now() - o.ago * 3600000, termYears:3, etfShare:.5, docs:{}, by:null}, o);
+  const q1 = quote('school', 250), q2 = quote('company', 40);
+  const apps = [
+    app({id:'demo-riverside', ago:5, type:'school', name:'Riverside Unified School District', state:'California', domains:['riversideusd.org'], schools:['Riverside High', 'Oak Street Elementary'],
+      contact:{name:'Jordan Ellis', title:'Chief Technology Officer', email:'jordan.ellis@riversideusd.org', phone:'(555) 310-2200'}, seats:250, price:q1.price, tier:q1.tier, annual:q1.annual,
+      admins:['jordan.ellis@riversideusd.org', 'sam.ortiz@riversideusd.org'], billing:{name:'Accounts Payable', email:'ap@riversideusd.org', phone:'(555) 310-2210', address:{country:'US', line1:'500 Riverside Ave', line2:'', city:'Riverside', region:'California', postal:'92501'}, method:'ach', po:'PO-77821'},
+      taxExempt:true, signature:{name:'Jordan Ellis', title:'Chief Technology Officer', at:now() - 5 * 3600000}}),
+    app({id:'demo-brightpath', ago:28, type:'company', name:'Brightpath Consulting', state:'New York', domains:['brightpath.co'], schools:[],
+      contact:{name:'Priya Shah', title:'Head of Operations', email:'priya@brightpath.co', phone:'(555) 600-1188'}, seats:40, price:q2.price, tier:q2.tier, annual:q2.annual,
+      admins:['priya@brightpath.co'], billing:{name:'Priya Shah', email:'billing@brightpath.co', phone:'', address:{country:'US', line1:'200 Park Ave S', line2:'Floor 8', city:'New York', region:'New York', postal:'10003'}, method:'card', po:'', poLater:true},
+      taxExempt:false, signature:{name:'Priya Shah', title:'Head of Operations', at:now() - 28 * 3600000}})];
+  for (const a of apps){ await put('orgapps/' + a.id, a); await put('orgappstatus/' + a.id, {name:a.name, status:'pending', at:a.at}); }
+  lsSet('hf.recent.teacher', ''); lsSet('hf.recent.admin', '');
+  DEMO.seeded = true;
+}
+function openDemoSheet(){
+  openSheet('Demo: choose who you are', body => {
+    body.append(el('p', {class:'muted', style:'margin:0', text:'This demo uses made-up organizations and people. Switch roles to see each side of the workflow. Nothing is saved: refreshing the page resets everything.'}));
+    const g = el('div', {class:'group'});
+    Object.entries(DEMO_ROLES).forEach(([k, r]) => g.append(el('button', {type:'button', class:'row', id:'demo-' + k, onclick:() => demoSwitch(k)},
+      el('span', {class:'lbl'}, el('span', {style:'font-weight:600', text:r.name + ' · ' + r.label}), el('small', {text:r.sub})),
+      DEMO.role === k ? el('span', {class:'tag', text:'You'}) : icon('fwd'))));
+    body.append(g);
+    body.append(el('div', {}, capEl('Try the full workflow'), el('ol', {class:'demo-steps'},
+      el('li', {text:'Huddle First team: open the team console and approve Riverside or Brightpath. (In this demo, approving replaces Lincoln as the active organization.)'}),
+      el('li', {text:'Organization admin: open Admin console › Licenses and copy the license code.'}),
+      el('li', {text:'New teacher (Cara): paste the code to activate her license, then create a Classroom Huddle from My Huddles.'}),
+      el('li', {text:'Teacher (Ana): open a huddle, run breakout Spaces and Rehuddle.'}),
+      el('li', {text:'Student (Maya): see the huddles she’s invited to and join one.'}))));
+    body.append(btn('Reset the demo', {onClick:() => { lsSet('hf.signin', ''); location.hash = ''; location.reload(); }}));
+  });
+}
+function demoPill(){
+  if (S.live) return;
+  let p = $('#demoPill');
+  if (!p){ p = el('button', {type:'button', id:'demoPill', class:'demo-pill', onclick:openDemoSheet}); document.body.append(p); }
+  const show = DEMO.seeded && !['splash', 'huddle', 'waiting', 'join'].includes(S.screen);
+  p.hidden = !show;
+  const r = DEMO_ROLES[DEMO.role] || {};
+  const txt = 'Demo · ' + (r.name || '') + ' · Switch';
+  if (p.textContent !== txt) p.textContent = txt;
+}
+async function demoInit(){
+  await demoSeed();
+  const r = lsGet('hf.demoRole'); demoIdentity(DEMO_ROLES[r] ? r : 'admin');
+  if (signedIn()) lsSet('hf.signin', JSON.stringify({provider:'google', email:S.me.email, name:S.me.profileName, at:now()}));
+  setInterval(demoPill, 400);
 }
 
 /* ================= host actions ================= */
@@ -3943,7 +4047,7 @@ function signinView(){
     appStatusLine(),
     viaLink ? null : el('div', {class:'or'}, el('span', {text:'New to Huddle First?'})),
     viaLink ? null : btn('Create your organization\u2019s Huddle First account', {kind:'big', id:'createOrgBtn', onClick:openCreateOrg}),
-    el('div', {class:'note-box'}, icon('info'), el('span', {text:'Prototype: both buttons sign you in with the account you use for Claude' + (S.me.email ? ' (' + S.me.email + ')' : '') + '. The full version opens the Google or Microsoft sign-in page.'})));
+    el('div', {class:'note-box'}, icon('info'), el('span', {text:S.live ? 'Prototype: both buttons sign you in with the account you use for Claude' + (S.me.email ? ' (' + S.me.email + ')' : '') + '. The full version opens the Google or Microsoft sign-in page.' : 'Demo: both buttons sign you in as ' + (S.me.profileName || 'the demo person') + '. Use the Demo button at the bottom right to switch who you are.'})));
   return el('div', {class:'shell signin-bg'}, el('div', {class:'center-screen gutter'}, card,
     el('p', {class:'muted small', style:'margin:0', text:'Every big idea starts together.'})));
 }
@@ -3982,12 +4086,13 @@ function openAccountSheet(){
   openSheet('Account', body => {
     body.append(el('div', {class:'prow', style:'padding:4px 0'}, avatar(S.me.key), el('div', {class:'grow'}, el('b', {text:(d && d.name) || S.me.profileName || 'You'}), el('span', {class:'muted small', text:(si.email || S.me.email || '') + (si.provider && PROVIDERS[si.provider] ? ' · ' + PROVIDERS[si.provider] + ' account' : si.provider === 'guest' ? ' · Guest' : '')}))),
       d || amAdmin() ? el('div', {class:'group'}, el('div', {class:'row'}, el('span', {text:'Access'}), el('span', {class:'muted', text:amAdmin() ? 'Level 1 · Organization admin' : (d && d.kind === 'student') ? 'Student' : 'Level 2'})), el('div', {class:'row'}, el('span', {text:'Organization'}), el('span', {class:'muted', text:ORG.settings.name || '—'})), d ? el('div', {class:'row'}, el('span', {text:'Role'}), el('span', {class:'muted', text:({teacher:'Teacher', admin:'Administrator', support:'Instructional support', staff:'Staff', student:'Student'})[d.role] || 'Staff'})) : null, d && d.kind === 'staff' ? el('div', {class:'row'}, el('span', {text:'License'}), el('span', {class:'muted', text:hasLicense(d.email) ? 'Active' : 'Not activated'})) : null) : null,
-      amTeam() && S.live ? btn('Huddle First team console', {kind:'big', icon:'shield', id:'teamBtn', onClick:() => { closeSheet(true); try { location.hash = 'team'; } catch(e){ openTeam(); } }}) : null,
+      amTeam() ? btn('Huddle First team console', {kind:'big', icon:'shield', id:'teamBtn', onClick:() => { closeSheet(true); try { location.hash = 'team'; } catch(e){ openTeam(); } }}) : null,
       btn('Sign out', {kind:'big', id:'signOutBtn', onClick:signOut}));
   });
 }
-function recentIds(){ try { return JSON.parse(lsGet('hf.recent') || '[]'); } catch(e){ return []; } }
-function rememberRecent(hid){ const r = recentIds().filter(x => x !== hid); r.unshift(hid); lsSet('hf.recent', JSON.stringify(r.slice(0, 30))); }
+const recentKey = () => 'hf.recent' + (typeof DEMO !== 'undefined' && DEMO.role ? '.' + DEMO.role : '');
+function recentIds(){ try { return JSON.parse(lsGet(recentKey()) || '[]'); } catch(e){ return []; } }
+function rememberRecent(hid){ const r = recentIds().filter(x => x !== hid); r.unshift(hid); lsSet(recentKey(), JSON.stringify(r.slice(0, 30))); }
 function homeView(){
   const tab = homeTab(), TITLES = {home:'Home', huddles:'My Huddles', upcoming:'Upcoming', recent:'Recent', shared:'Shared with me', deleted:'Recently deleted'};
   const me = S.me.key, recent = recentIds(), hidden = hiddenIds();
@@ -4842,6 +4947,7 @@ async function init(){
   S.me = {key, canEdit, isOwner, profileName:pname, email:pemail};
   if (canEdit) ORG.preview = lsGet('hf.previewTeacher') || null;
   subscribeOrg(); subscribeTeam(); subscribeActs();
+  if (!S.live){ try { await demoInit(); } catch(e){ console.error(e); } }
   DB.collection('hreq').onSnapshot(q => { S.requests = q.docs.map(d => Object.assign({id:d.id}, d.data())); scheduleRender(); }, onDbErr);
   DB.collection('hstate').onSnapshot(q => { S.huddles = new Map(q.docs.map(d => [d.id, Object.assign({id:d.id}, d.data())])); S.huddlesLoaded = true; if (!S.ui.purged){ S.ui.purged = true; purgeOldTrash(); } scheduleRender(); }, onDbErr);
   if (ROOM){
