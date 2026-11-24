@@ -293,18 +293,20 @@ button.row:hover{background:var(--fill)}
 .step button{width:46px;height:32px;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
 .step button .ico{width:16px;height:16px}
 .step i{width:.5px;background:var(--sep);margin:6px 0}
-.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.mini{background:var(--surface);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;border:.5px solid var(--sep)}
+.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.mini{background:var(--surface);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;border:.5px solid var(--sep)}
 .mini.odd{border:1.5px solid var(--accent)}
-.mini-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;font-weight:600}
-.mini-h small{font-size:12px;color:var(--accent-ink);font-weight:600}
+.mini-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-height:32px;font-size:16px;font-weight:600}
+.mini-h>span{white-space:nowrap}
+.mini-h small{font-size:13px;color:var(--accent-ink);font-weight:600;white-space:nowrap}
 .mchips{display:flex;flex-wrap:wrap;gap:6px}
-.mchip{display:inline-flex;align-items:center;gap:6px;height:30px;border-radius:15px;border:0;padding:0 10px 0 3px;background:var(--fill);font-size:13px;max-width:100%}
+.mchip{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:16px;border:0;padding:0 12px 0 4px;background:var(--fill);font-size:13px;max-width:100%;text-align:left;white-space:nowrap;min-width:0}
+.mchip>span{overflow:hidden;text-overflow:ellipsis}
 .mchip .av{width:24px;height:24px;font-size:9.5px}
 .mchip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .mchip .x{width:22px;height:22px;border:0;border-radius:11px;background:transparent;display:inline-flex;align-items:center;justify-content:center;padding:0;margin-right:-6px}
 .mchip .x .ico{width:14px;height:14px}
-.move-here{height:28px;border:0;border-radius:14px;padding:0 10px;font-size:12.5px;font-weight:600;background:var(--accent-soft);color:var(--accent-ink)}
+.move-here{margin-left:auto;height:32px;border:0;border-radius:16px;padding:0 14px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--accent-soft);color:var(--accent-ink)}
 .empty-state{background:var(--surface);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .danger-zone{border:1.5px solid var(--danger)}
 .sugg{position:relative}
