@@ -567,6 +567,9 @@ input.field[type="date"]::-webkit-date-and-time-value,input.field[type="time"]::
 .dash-card.new{border-style:dashed;border-width:1.5px;cursor:pointer;color:var(--text)}
 .dash-card.new .ico{color:var(--accent)}
 /* app shell with left menu */
+.side-theme{display:flex;flex-direction:column;padding:8px 4px 12px}
+.side-theme .seg{width:100%;min-width:0}
+.side-theme .seg button{height:36px;color:var(--text)}
 .app-shell{flex-direction:row}
 .side{flex:none;width:264px;display:flex;flex-direction:column;gap:2px;padding:18px 12px calc(14px + env(safe-area-inset-bottom,0px));background:var(--surface);border-right:.5px solid var(--sep);overflow-y:auto;z-index:40}
 .side-brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px;font-weight:700;font-size:18px;letter-spacing:-.01em}
@@ -3749,6 +3752,17 @@ function dashboardSection(){
   return out;
 }
 
+/* ================= theme: light, dark or follow the device ================= */
+function themePref(){ const t = lsGet('hf.theme'); return t === 'light' || t === 'dark' ? t : 'auto'; }
+function applyTheme(t){ const r = document.documentElement; if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme'); }
+applyTheme(themePref());
+function themeToggle(){
+  const wrap = el('div', {class:'side-theme'});
+  wrap.append(el('span', {class:'side-sec', style:'padding:0 4px 6px', text:'Theme'}),
+    seg('Theme', [['light','Light'],['dark','Dark'],['auto','Auto']], themePref(), v => { lsSet('hf.theme', v === 'auto' ? '' : v); applyTheme(v); }));
+  return wrap;
+}
+
 /* ================= app shell: left menu, page on the right ================= */
 const NAV_ITEMS = [['home','Home','grid'],['huddles','My Huddles','people'],['upcoming','Upcoming','cal'],['recent','Recent','clock'],['shared','Shared with me','link'],['deleted','Recently deleted','trash']];
 function homeTab(){ const t = S.ui.tab || lsGet('hf.tab') || 'home'; return NAV_ITEMS.some(n => n[0] === t) ? t : 'home'; }
@@ -3787,6 +3801,7 @@ function sideNav(active){
     if (amTeam()) nav.append(item('team', 'Huddle First team', 'gear', () => { try { location.hash = 'team'; } catch(e){ openTeam(); } }));
   }
   nav.append(el('div', {style:'flex:1;min-height:16px'}));
+  nav.append(themeToggle());
   const d = dirByEmail(S.me.email);
   nav.append(el('button', {type:'button', class:'side-item side-me', id:'acctBtn', 'aria-label':'Account and sign out', onclick:openAccountSheet}, avatar(S.me.key),
     el('span', {class:'side-lbl', style:'display:flex;flex-direction:column;line-height:1.2'}, el('span', {text:(d && d.name) || S.me.profileName || 'You'}),
