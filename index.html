@@ -2041,6 +2041,8 @@ function openSpacesSheet(){
       wrap.append(btn(startGroups.length ? 'Open ' + startGroups.length + (startGroups.length === 1 ? ' Space' : ' Spaces') : 'No one here yet to group', {kind:'accent big', disabled:!startGroups.length, onClick:() => {
         startBreakout(groups.filter(g => g.length), dur, {noteModeSpaces:mode, askNames:ask, editAfter:after}); close();
       }}));
+      if (!startGroups.length) wrap.append(el('div', {class:'note-box'}, icon('info'), el('span', {class:'grow', text:'Nobody has joined yet, so there is no one to put in Spaces. To try breakouts on your own, add test collaborators.'}),
+        btn('Add 6 test collaborators', {kind:'soft', icon:'flask', id:'addTestBtn', onClick:async () => { await addTestPeople(6); setTimeout(() => { groups = makeGroups(candidates(), size); draw(); }, 400); }})));
     }
     draw();
   }, {wide:true, closeLabel:'Cancel'});
