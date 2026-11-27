@@ -3330,7 +3330,7 @@ function createView(){
   steps.forEach((t, i) => bar.append(el('li', {class:(i + 1 === CR.step ? 'on' : i + 1 < CR.step ? 'done' : ''), 'aria-current':i + 1 === CR.step ? 'step' : null}, el('span', {class:'n', text:String(i + 1)}), el('span', {class:'t', text:t}))));
   const body = el('div', {class:'wiz-body', id:'wizBody'});
   const main = el('main', {class:'stage', id:'stage'}, el('div', {class:'adm gutter wiz'},
-    el('div', {class:'stack', style:'gap:2px'}, el('span', {class:'eyebrow', text:'Create your organization’s Huddle First account'}), el('h1', {id:'wizTitle', text:steps[CR.step - 1]})),
+    el('div', {class:'stack', style:'gap:2px'}, el('span', {class:'eyebrow', text:'Get started with your organization’s Huddle First account'}), el('h1', {id:'wizTitle', text:steps[CR.step - 1]})),
     CR.step <= 5 ? bar : null, body));
   const head = el('header', {class:'navbar gutter'}, el('button', {type:'button', class:'back-btn', onclick:() => { if (CR.step > 1 && CR.step <= 5){ CR.step--; S.ui.layoutKey = null; render(); } else { setScreen('signin'); S.ui.layoutKey = null; render(); } }, 'aria-label':'Back'}, icon('back'), CR.step > 1 && CR.step <= 5 ? 'Back' : 'Sign in'), el('span', {style:'flex:1'}));
   const v = el('div', {class:'shell'}, head, main);
@@ -4147,7 +4147,7 @@ function signinView(){
     viaLink ? btn('Join this huddle as a guest', {kind:'big', id:'signin-guest', onClick:() => finishSignin({provider:'guest', email:'', name:''})}) : null,
     appStatusLine(),
     viaLink ? null : el('div', {class:'or'}, el('span', {text:'New to Huddle First?'})),
-    viaLink ? null : btn('Create your organization\u2019s Huddle First account', {kind:'big', id:'createOrgBtn', onClick:openCreateOrg}),
+    viaLink ? null : btn('Get started with your organization\u2019s Huddle First account', {kind:'big', id:'createOrgBtn', onClick:openCreateOrg}),
     el('div', {class:'note-box'}, icon('info'), el('span', {text:S.live ? 'Prototype: both buttons sign you in with the account you use for Claude' + (S.me.email ? ' (' + S.me.email + ')' : '') + '. The full version opens the Google or Microsoft sign-in page.' : 'Demo: both buttons sign you in as ' + (S.me.profileName || 'the demo person') + '. Use the Demo button at the bottom right to switch who you are.'})));
   return el('div', {class:'shell signin-bg'}, el('div', {class:'center-screen gutter'}, card,
     el('p', {class:'muted small', style:'margin:0', text:'Every big idea starts together.'})));
