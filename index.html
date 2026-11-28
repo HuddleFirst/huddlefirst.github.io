@@ -4139,7 +4139,7 @@ function navbar(title, extra){
     el('button', {type:'button', class:'back-btn', onclick:goHome, 'aria-label':'Back to your huddles'}, icon('back'), 'Huddles'),
     title ? el('span', {class:'nav-title', text:title}) : null, el('span', {style:'flex:1'}), extra || null);
 }
-const SPLASH_QUICK = !!lsGet('hf.seenSplash');
+const SPLASH_QUICK = false;   // always the full splash (owner preference)
 function splashView(){
   const v = el('div', {class:'splash2' + (SPLASH_QUICK ? ' quick' : ''), role:'img', 'aria-label':'Huddle First. Every big idea starts together.'});
   v.innerHTML = '<svg class="dots" viewBox="0 0 1024 1024" aria-hidden="true"><circle class="d1" cx="375" cy="392" r="128" fill="#FFC52E"/><circle class="d2" cx="649" cy="392" r="128" fill="#1FD6A0"/><circle class="d3" cx="512" cy="631" r="128" fill="#FF5FA2"/></svg>';
