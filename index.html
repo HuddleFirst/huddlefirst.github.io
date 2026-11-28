@@ -145,7 +145,8 @@ select.field{font-size:16px}
 .canvas.drawmode{cursor:crosshair}
 .canvas.drawmode .item{pointer-events:none}
 .canvas.erasemode{cursor:cell}
-.canvas-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:var(--text-3);font-size:15px;text-align:center;padding:24px}
+.canvas-empty{position:absolute;inset:0;pointer-events:none;color:var(--text-3);font-size:14px;line-height:1.45;z-index:3}
+.canvas-empty .empty-hint{top:38%}
 .cursors{position:absolute;inset:0;pointer-events:none;z-index:30}
 .cur{position:absolute;display:flex;align-items:flex-start;gap:2px;transition:left .08s linear,top .08s linear}
 .cur span{margin-top:14px;color:#FFFFFF;font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px;white-space:nowrap}
@@ -374,7 +375,21 @@ button.row:hover{background:var(--fill)}
 .hinfo{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px}
 .hinfo b{font-size:16px;font-weight:600}
 .hinfo .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.hacts{display:flex;gap:8px;flex-wrap:wrap}
+.hacts{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;flex:none}
+.hacts .row-ico{width:36px;height:36px;border-radius:999px;color:var(--text-3)}
+.hacts .row-ico:hover{background:var(--fill);color:var(--text)}
+.hthumb.pv{display:block;padding:0;overflow:hidden;background:var(--surface)}
+.prov{display:flex;align-items:center;justify-content:center;gap:10px}
+.prov-logo{width:20px;height:20px;flex:none;display:inline-flex}
+.prov-logo svg{width:20px;height:20px}
+#createOrgBtn{font-size:15px;line-height:1.3;text-wrap:balance;padding-left:18px;padding-right:18px}
+.trust-links{display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;margin:0}
+.trust-links button{background:none;border:0;padding:4px 2px;color:var(--text-3);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:transparent}
+.trust-links button:hover{color:var(--text);text-decoration-color:currentColor}
+.empty-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;text-align:center;color:var(--text-3);background:color-mix(in srgb,var(--surface) 88%,transparent);border:.5px solid var(--sep);border-radius:16px;padding:16px 22px;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.empty-hint b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+.empty-hint kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:.5px solid var(--sep);border-bottom-width:1.5px;border-radius:5px;padding:2px 5px;background:var(--bg);color:var(--text)}
+@media (max-width:640px){.hrow{flex-wrap:nowrap;gap:12px}.hrow .hinfo{min-width:0;flex:1}.hacts .row-ico{display:none}.demo-pill{padding:8px 12px!important;font-size:13px!important}.demo-pill .dp-who{display:none}.shell{padding-bottom:64px}}
 
 .swipe{position:relative;overflow:hidden}
 .swipe + .swipe,.hrow + .swipe,.swipe + .hrow{border-top:.5px solid var(--sep)}
@@ -616,6 +631,7 @@ input.field[type="date"]::-webkit-date-and-time-value,input.field[type="time"]::
 
 /* ================= constants ================= */
 const CW = 1288, CH = 760, NW = 180;
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const BASE_URL = 'https://claude.ai/artifact/EvSTrKW7TcKa9aEBEdrQhN';
 const P = {
   state: h => 'hstate/' + h,
@@ -1040,16 +1056,52 @@ async function shrinkImage(file, max){
   URL.revokeObjectURL(bmp.src);
   return out;
 }
-function insertTemplate(key, pageId){
+function insertTemplate(key, pageId, seed){
   const t = TEMPLATES[key]; if (!t || !t.cols.length) return;
   const tints = ['#BFE3FF', '#B8F0D8', '#FFD8B5'];
-  const colW = 396, gap = 18, x0 = Math.round((CW - (colW * 3 + gap * 2)) / 2);
+  const colW = 396, gap = 18, x0 = Math.round((CW - (colW * 3 + gap * 2)) / 2), made = [];
+  const add = n => { putNote(n); made.push(n); };
   t.cols.forEach((title, i) => {
     const x = x0 + i * (colW + gap), tt = now() + i;
     const common = {ctx:'main', page:pageId, authors:[S.me.key], createdAt:tt, updatedAt:tt};
-    putNote(Object.assign({id:rid(), kind:'shape', shape:'rect', frame:true, color:tints[i % 3], x, y:24, w:colW, h:CH - 48, z:1 + i}, common));
-    putNote(Object.assign({id:rid(), kind:'text', text:title, ink:'auto', size:'m', w:colW - 32, x:x + 16, y:40, z:2 + i}, common));
+    add(Object.assign({id:rid(), kind:'shape', shape:'rect', frame:true, color:tints[i % 3], x, y:24, w:colW, h:CH - 48, z:1 + i}, common));
+    add(Object.assign({id:rid(), kind:'text', text:title, ink:'auto', size:'m', w:colW - 32, x:x + 16, y:40, z:2 + i}, common));
+    // Optional starter notes (used for demo boards): two per row inside the column
+    ((seed || [])[i] || []).forEach((txt, j) => add(Object.assign({id:rid(), kind:'note', text:txt, color:COLORS[(i * 2 + j) % COLORS.length].v, x:x + 16 + (j % 2) * 190, y:96 + Math.floor(j / 2) * 150, z:10 + i * 10 + j}, common)));
   });
+  return made;
+}
+/* ----- board previews: a tiny map of what's on the main board, kept on the huddle so Home can draw it ----- */
+function buildPreview(items){
+  const list = items.filter(n => (n.ctx || 'main') === 'main' && (!n.page || n.page === 'p1') && n.kind !== 'text').slice(0, 60);
+  return {v:1, items:list.map(n => [Math.round(fnum(n.x) / 8), Math.round(fnum(n.y) / 8), Math.max(1, Math.round(fnum(n.w || NW) / 8)), Math.max(1, Math.round(fnum(n.h || (n.kind === 'note' ? 120 : 40)) / 8)), n.frame ? 'f' : n.kind === 'note' ? safeColor(n.color, '#FFE58F') : n.kind === 'image' ? 'i' : 's'])};
+}
+let previewTimer = null, previewSig = '';
+function schedulePreview(){
+  if (!S.hid || !amHostLike() || previewTimer) return;
+  previewTimer = setTimeout(() => {
+    previewTimer = null; if (!S.hid || !S.stateLoaded) return;
+    const p = buildPreview([...S.notes.values()]), sig = JSON.stringify(p.items);
+    if (sig === previewSig || sig === JSON.stringify((S.state.preview || {}).items || [])) { previewSig = sig; return; }
+    previewSig = sig; setState({preview:p});
+  }, 6000);
+}
+function previewThumb(h){
+  const t = el('div', {class:'hthumb pv', 'aria-hidden':'true'});
+  const items = (h.preview && Array.isArray(h.preview.items)) ? h.preview.items : null;
+  const W = CW / 8, H = CH / 8;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">';
+  if (items && items.length){
+    items.forEach(a => { const [x, y, w, h2, c] = a.map((v, i) => i < 4 ? fnum(v) : v);
+      svg += c === 'f' ? '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h2 + '" rx="2" fill="var(--sep)" opacity=".55"/>'
+        : '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h2 + '" rx="2" fill="' + (c === 'i' ? 'var(--text-3)' : c === 's' ? 'var(--accent)' : safeColor(c, '#FFE58F')) + '"' + (c === 's' || c === 'i' ? ' opacity=".5"' : '') + '/>'; });
+  } else {
+    const tpl = TEMPLATES[h.template] || null;
+    if (tpl && tpl.cols.length) [0, 1, 2].forEach(i => svg += '<rect x="' + (6 + i * 52) + '" y="3" width="49" height="89" rx="3" fill="var(--sep)" opacity=".55"/>');
+    else svg += '<circle cx="' + W / 2 + '" cy="' + H / 2 + '" r="9" fill="var(--sep)"/>';
+  }
+  t.innerHTML = svg + '</svg>';
+  return t;
 }
 
 /* ================= items: edit actions ================= */
@@ -1801,7 +1853,12 @@ async function createHuddle(o){
   applyOrgPolicy(st);
   if (st.classroom) st.waitingRoom = true;
   await put(P.state(hid), st);
-  if (o.template && o.template !== 'blank'){ const prev = S.hid; S.hid = hid; insertTemplate(o.template, 'p1'); S.hid = prev; }
+  if (o.template && o.template !== 'blank'){
+    const prev = S.hid, prevNotes = S.notes; S.hid = hid; S.notes = new Map();
+    const made = insertTemplate(o.template, 'p1', o.seed) || [];
+    S.hid = prev; S.notes = prevNotes;
+    st.template = o.template; st.preview = buildPreview(made); await put(P.state(hid), st);
+  }
   rememberRecent(hid);
   return hid;
 }
@@ -3954,6 +4011,46 @@ function sampleCard(){
     btn('Load sample data', {kind:'accent', id:'sampleBtn', onClick:loadSample}));
 }
 
+/* ================= trust pages: privacy, terms, accessibility, security, support ================= */
+// Plain-language summaries. The full legal versions are pending attorney review.
+const TRUST = {
+  privacy:{title:'Privacy', lead:'Huddle First collects only what it needs to run your huddles.', items:[
+    'We use your name and work or school email to sign you in. We never post or send anything as you.',
+    'Boards, notes and chat belong to your organization. We never sell data or use it for advertising.',
+    'Student data is covered by a data privacy agreement with each school or district, and is used only to provide Huddle First.',
+    'AI summaries are optional. Schools can turn them off for students.',
+    'Your organization can ask us to export or delete its data at any time.']},
+  terms:{title:'Terms', lead:'Organizations use Huddle First under a 3-year license agreement, billed annually.', items:[
+    'Each licensed staff member gets an account. Students are always free.',
+    'Your organization owns the content its people create.',
+    'Use Huddle First for teaching, learning and work, and respect the people in your huddles.',
+    'The signed license agreement covers billing, renewal and early termination.']},
+  accessibility:{title:'Accessibility', lead:'Huddle First is built to work for everyone in the room.', items:[
+    'Works with keyboards and screen readers, with labeled buttons and visible focus.',
+    'Live captions, light and dark themes, and support for reduced motion.',
+    'We aim to meet WCAG 2.1 AA. Tell us about anything that gets in your way and we will fix it.']},
+  security:{title:'Security', lead:'Your data is protected at every step.', items:[
+    'Sign-in through your organization’s Google or Microsoft account. Only your organization’s email domains can activate a license.',
+    'Encrypted connections everywhere (HTTPS).',
+    'Tax forms and certificates are uploaded inside the app, never sent as email attachments. We will never ask you to email us a tax form.',
+    'Hosts control who can edit, and admins control licenses and policies.']},
+  support:{title:'Support', lead:'We’re here to help.', items:[
+    'Email support@wehuddlefirst.com. We reply within one business day.',
+    'Admins can also reach us from the admin console.',
+    'For billing, include your organization name and PO number.']}
+};
+function openTrust(k){
+  const t = TRUST[k]; if (!t) return;
+  openSheet(t.title, body => {
+    body.append(el('p', {style:'margin:0 0 4px;font-size:17px;font-weight:600', text:t.lead}),
+      el('ul', {class:'trust-list', style:'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.45'}, ...t.items.map(x => el('li', {text:x}))),
+      el('p', {class:'muted small', style:'margin:8px 0 0', text:k === 'privacy' || k === 'terms' ? 'This is a plain-language summary. The full ' + t.title.toLowerCase() + ' document is being finalized.' : 'Questions? support@wehuddlefirst.com'}));
+  });
+}
+function trustLinks(){
+  return el('nav', {class:'trust-links', 'aria-label':'About Huddle First'}, ...['privacy', 'terms', 'accessibility', 'security', 'support'].map(k => el('button', {type:'button', id:'trust-' + k, text:TRUST[k].title, onclick:() => openTrust(k)})));
+}
+
 /* ================= demo mode (off claude.ai): fake organizations and a role switcher ================= */
 const DEMO = {role:null, seeded:false};
 const DOM = 'lincolnusd.org';
@@ -4000,9 +4097,9 @@ async function demoSeed(){
   demoIdentity('teacher');
   const at = (d, h) => { const x = new Date(now() + d * day); x.setHours(h, 0, 0, 0); return x.getTime(); };
   const maya = DEMO_ROLES.student.email;
-  await createHuddle({name:'Water cycle brainstorm', template:'brainstorm', prompt:'Where does the water in our school\u2019s taps come from, and where does it go next?', createdAt:now() - 3 * day, invited:['email:' + maya, 'email:leo.park@' + DOM]});
-  await createHuddle({name:'Ecosystems KWL', template:'kwl', prompt:'What do we know about how living things in an ecosystem depend on each other?', createdAt:now() - 9 * day, classroom:true, invited:['email:' + maya]});
-  await createHuddle({name:'Science dept retro', template:'retro', prompt:'Looking back at our first unit: what worked, what didn\u2019t, and what do we try next?', createdAt:now() - 16 * day, invited:['email:marcus.okafor@' + DOM, 'email:' + cara]});
+  await createHuddle({name:'Water cycle brainstorm', template:'brainstorm', prompt:'Where does the water in our school\u2019s taps come from, and where does it go next?', createdAt:now() - 3 * day, seed:[['Rain fills the reservoir', 'Snow melts in spring', 'Rivers feed the lake'], ['How is the water cleaned?', 'Where do the pipes go?'], ['Visit the treatment plant', 'Draw the full cycle']], invited:['email:' + maya, 'email:leo.park@' + DOM]});
+  await createHuddle({name:'Ecosystems KWL', template:'kwl', prompt:'What do we know about how living things in an ecosystem depend on each other?', createdAt:now() - 9 * day, seed:[['Plants make food from sunlight', 'Animals eat plants'], ['What happens if one animal disappears?'], []], classroom:true, invited:['email:' + maya]});
+  await createHuddle({name:'Science dept retro', template:'retro', prompt:'Looking back at our first unit: what worked, what didn\u2019t, and what do we try next?', createdAt:now() - 16 * day, seed:[['Lab groups worked well', 'Exit tickets helped'], ['Shorter lectures', 'More time for labs', 'Clearer rubric'], ['Try station rotations']], invited:['email:marcus.okafor@' + DOM, 'email:' + cara]});
   await createHuddle({name:'Biology · Period 3 lab', prompt:'What changes when we add more light to the plant?', started:false, scheduledAt:at(1, 9), durationMin:50, classroom:true, invited:classes[1].students.map(id => 'email:' + students.find(s => s.id === id).email)});
   await createHuddle({name:'Grade 10 team planning', prompt:'What should next semester\u2019s Grade 10 projects focus on?', started:false, scheduledAt:at(2, 15), durationMin:45, invited:['email:marcus.okafor@' + DOM, 'email:' + cara]});
   // two organizations waiting for the Huddle First team
@@ -4046,7 +4143,7 @@ function demoPill(){
   p.hidden = !show;
   const r = DEMO_ROLES[DEMO.role] || {};
   const txt = 'Demo · ' + (r.name || '') + ' · Switch';
-  if (p.textContent !== txt) p.textContent = txt;
+  if (p.dataset.t !== txt){ p.dataset.t = txt; p.replaceChildren(el('span', {text:'Demo'}), el('span', {class:'dp-who', text:' · ' + (r.name || '')}), el('span', {text:' · Switch'})); p.setAttribute('aria-label', txt); }
 }
 async function demoInit(){
   await demoSeed();
@@ -4148,13 +4245,14 @@ function splashView(){
 }
 /* ----- sign in ----- */
 const PROVIDERS = {google:'Google', microsoft:'Microsoft'};
+const PROV_LOGO = {google:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>', microsoft:'<svg viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#F25022"/><rect x="11" y="1" width="9" height="9" fill="#7FBA00"/><rect x="1" y="11" width="9" height="9" fill="#00A4EF"/><rect x="11" y="11" width="9" height="9" fill="#FFB900"/></svg>'};
 function signedIn(){ try { return JSON.parse(lsGet('hf.signin') || 'null'); } catch(e){ return null; } }
 function signinView(){
   const viaLink = /^#h-/.test(location.hash || '');
   const top = el('div', {class:'card-top'}); top.innerHTML = LOGO;
   top.append(el('h1', {class:'h-title', text:'Sign in to Huddle First'}), el('span', {class:'muted', text:'Use your work or school account.'}));
   const err = el('div', {class:'signin-err', role:'alert', hidden:true});
-  const prov = (k) => el('button', {type:'button', class:'btn big prov', id:'signin-' + k, onclick:() => startSignin(k, err)}, el('span', {text:'Continue with ' + PROVIDERS[k]}));
+  const prov = (k) => { const lg = el('span', {class:'prov-logo'}); lg.innerHTML = PROV_LOGO[k]; return el('button', {type:'button', class:'btn big prov', id:'signin-' + k, onclick:() => startSignin(k, err)}, lg, el('span', {text:'Continue with ' + PROVIDERS[k]})); };
   const card = el('section', {class:'card signin', 'aria-label':'Sign in'}, top, err,
     el('div', {class:'stack', style:'gap:10px'}, prov('google'), prov('microsoft')),
     el('p', {class:'muted small', style:'margin:0;text-align:center', text:"We only use your name and email. We never post or send anything as you."}),
@@ -4165,7 +4263,7 @@ function signinView(){
     viaLink ? null : btn('Get started with your organization\u2019s Huddle First account', {kind:'big', id:'createOrgBtn', onClick:openCreateOrg}),
     el('div', {class:'note-box'}, icon('info'), el('span', {text:S.live ? 'Prototype: both buttons sign you in with the account you use for Claude' + (S.me.email ? ' (' + S.me.email + ')' : '') + '. The full version opens the Google or Microsoft sign-in page.' : 'Demo: both buttons sign you in as ' + (S.me.profileName || 'the demo person') + '. Use the Demo button at the bottom right to switch who you are.'})));
   return el('div', {class:'shell signin-bg'}, el('div', {class:'center-screen gutter'}, card,
-    el('p', {class:'muted small', style:'margin:0', text:'Every big idea starts together.'})));
+    el('p', {class:'muted small', style:'margin:0', text:'Every big idea starts together.'}), trustLinks()));
 }
 function appStatusLine(){
   const id = lsGet('hf.app'); if (!id) return null;
@@ -4252,7 +4350,7 @@ function homeView(){
     const live = h.phase === 'breakout' && h.endsAt && now() < h.endsAt;
     const lead = dateMode && h.scheduledAt
       ? el('div', {class:'hdate', 'aria-hidden':'true'}, el('small', {text:new Date(h.scheduledAt).toLocaleDateString(undefined, {weekday:'short'})}), el('b', {text:String(new Date(h.scheduledAt).getDate())}))
-      : (() => { const t = el('div', {class:'hthumb', 'aria-hidden':'true'}); for (let i = 0; i < 6; i++) t.append(el('span', {style:i % 2 === hashIdx(h.id, 2) ? 'background:' + AV[(hashIdx(h.id, 6) + i) % 6] : ''})); return t; })();
+      : previewThumb(h);
     const role = host ? 'Host' : (h.roles || {})[me] === 'cohost' ? 'Co-host' : (h.roles || {})[me] === 'alt' ? 'Alternative host' : isInvitedMe(h) ? 'Invited' : null;
     const meta = el('span', {class:'meta muted small'});
     if (role) meta.append(el('span', {class:'tag' + (host ? '' : ' gray'), text:role}));
@@ -4268,14 +4366,14 @@ function homeView(){
     meta.append(dateMode ? fmtWhen(h.scheduledAt) + ' · ' + (h.durationMin || 60) + ' min' : (h.createdAt ? 'Created ' + new Date(h.createdAt).toLocaleDateString(undefined, {month:'short', day:'numeric'}) : ''));
     const fg = el('div', {class:'hrow' + (mine.declined ? ' declined' : '')}, lead, el('div', {class:'hinfo'}, el('b', {text:h.name || 'Untitled huddle'}), meta),
       el('div', {class:'hacts'},
-        host && dateMode ? btn('Invite details', {icon:'cal', onClick:() => openScheduledSheet(h.id)}) : null,
-        host ? btn('Share link', {icon:'link', id:'share-' + h.id, onClick:() => openShareSheet(h.id)}) : null,
+        host && dateMode ? iconBtn('cal', 'Invite details', () => openScheduledSheet(h.id), 'row-ico', 'inv-' + h.id) : null,
+        host ? iconBtn('link', 'Share link', () => openShareSheet(h.id), 'row-ico', 'share-' + h.id) : null,
         btn('Open', {kind:'soft', id:'open-' + h.id, onClick:() => go(h.id)})));
     return swipeRow(fg, h, rowActions(h, dateMode));
   };
   const section = (title, list, dateMode, empty) => {
     const hasHost = list.some(isHostOf), hasOther = list.some(h => !isHostOf(h));
-    const hint = !list.length ? null : hasHost && !hasOther ? 'Swipe right or tap to edit · Swipe left to delete' : 'Swipe or right-click for options';
+    const hint = !list.length ? null : TOUCH ? (hasHost && !hasOther ? 'Swipe right or tap to edit · Swipe left to delete' : 'Swipe for options') : (hasHost && !hasOther ? 'Click a huddle to edit · Right-click for more' : 'Right-click for options');
     const s = el('section', {'aria-label':title}, el('div', {class:'cap'}, el('span', {text:title}), hint ? el('span', {class:'hint', text:hint}) : null));
     if (!list.length) s.append(el('div', {class:'group'}, el('div', {class:'row muted small', text:empty})));
     else { const g = el('div', {class:'group'}); list.forEach(h => g.append(row(h, dateMode))); s.append(g); }
@@ -4353,7 +4451,7 @@ function deletedSection(list){
   };
   search.addEventListener('input', () => { trashUi.q = search.value; draw(); });
   sort.addEventListener('change', () => { trashUi.sort = sort.value; draw(); });
-  panel.append(el('div', {class:'trash-tools'}, search, sort), el('p', {class:'trash-hint', style:'margin:0', text:'Swipe right or tap to restore · Swipe left to delete for good'}), listBox, count);
+  panel.append(el('div', {class:'trash-tools'}, search, sort), el('p', {class:'trash-hint', style:'margin:0', text:TOUCH ? 'Swipe right or tap to restore · Swipe left to delete for good' : 'Click to restore · Right-click to delete for good'}), listBox, count);
   draw();
   sec.append(el('div', {class:'group'}, head), panel);
   return sec;
@@ -4651,7 +4749,8 @@ function huddleView(c){
     const board = el('div', {class:'board'});
     board.append(el('div', {class:'prompt', id:'prompt'}));
     const canvas = el('div', {class:'canvas', id:'canvas', role:'region', 'aria-label':c === 'main' ? 'Main board' : 'Space board'});
-    canvas.append(el('div', {class:'canvas-empty', id:'canvasEmpty', text:'Double-tap anywhere to add a note, or pick a tool. Drag empty space to move around.'}));
+    canvas.append(el('div', {class:'canvas-empty', id:'canvasEmpty'}, el('div', {class:'empty-hint'}, el('b', {text:'Add the first idea'}),
+      el('span', {text:(TOUCH ? 'Double-tap' : 'Double-click') + ' anywhere for a sticky note, or pick a tool on the left. ' + (TOUCH ? 'Drag empty space to move around.' : 'Drag empty space to move around, and use + and \u2212 to zoom.')}))));
     const live = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); live.setAttribute('class', 'live-svg'); live.setAttribute('id', 'liveSvg'); live.setAttribute('width', CW); live.setAttribute('height', CH); live.setAttribute('aria-hidden', 'true');
     canvas.append(live, el('div', {class:'cursors', id:'cursors', 'aria-hidden':'true'}));
     wireCanvas(canvas);
@@ -4883,7 +4982,8 @@ function renderBody(c){
   renderPrompt(c); renderPager(c); renderTools(c);
   const list = itemsIn(c);
   syncItems($('#canvas'), list, 'free');
-  $('#canvasEmpty').hidden = list.length > 0;
+  // Template columns and their titles don't count: the hint stays until someone adds real content.
+  $('#canvasEmpty').hidden = list.some(n => !(n.frame || (kindOf(n) === 'text' && fnum(n.y) <= 60)));
   if (c === 'main'){
     const items = [...S.spaces.values()].sort((a, b) => (a.round - b.round) || (a.index - b.index)).map(s => ({space:s, notes:notesIn(s.id)})).filter(it => it.notes.length);
     $('#spacesOut').hidden = !items.length;
@@ -4987,7 +5087,7 @@ function openHuddle(hid){
     ensureProfiles((S.state.invited || []).concat(Object.keys(S.state.roles || {})));
     onData(); followSpotlight();
   }, onDbErr));
-  unsubs.push(DB.collection(P.notes(hid)).onSnapshot(q => { S.notes = new Map(q.docs.map(d => [d.id, cleanItem(Object.assign({}, d.data(), {id:d.id}))]).filter(e => e[1])); onData(); }, onDbErr));
+  unsubs.push(DB.collection(P.notes(hid)).onSnapshot(q => { S.notes = new Map(q.docs.map(d => [d.id, cleanItem(Object.assign({}, d.data(), {id:d.id}))]).filter(e => e[1])); onData(); schedulePreview(); }, onDbErr));
   unsubs.push(DB.collection(P.members(hid)).onSnapshot(q => {
     S.people = new Map(q.docs.map(d => [d.id, d.data()]));
     const f = $('#join-name'), mine = S.people.get(S.me.key);
