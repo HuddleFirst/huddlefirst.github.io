@@ -3442,6 +3442,9 @@ function billingAddressFields(){
       wizField('bpostal', postalLabel, 'bPostal', {ac:'postal-code', inputmode:CR.bCountry === 'US' ? 'numeric' : null})));
   return wrap;
 }
+// How a school wants Huddle First's W-9. The team sends it that way; schools never email tax forms to us.
+const W9_WAYS = [['download', 'We\u2019ll download it here', 'Available now, and later in your admin console.'], ['email', 'Email it to our business office', 'We send it to the address you give.'], ['portal', 'Upload it to our vendor portal', 'We add it to your district or company supplier system.']];
+function w9Label(w){ if (!w || !w.how || w.how === 'download') return 'Downloads it from the app'; return w.how === 'email' ? 'Email to ' + w.email : 'Upload to vendor portal' + (w.portal ? ' (' + w.portal + ')' : ''); }
 function wizBilling(){
   const school = CR.type !== 'company';
   if (!CR.billName && !CR.billEmail){ CR.billName = CR.contactName; CR.billEmail = CR.contactEmail; CR.billPhone = CR.contactPhone; }
@@ -3467,9 +3470,15 @@ function wizBilling(){
       CR.exempt ? el('div', {class:'note-box'}, icon('info'), el('span', {text:taxNote(CR.exempt === 'yes', {country:CR.bCountry})})) : null,
       CR.exempt === 'yes' ? fileField('cr-exfile', 'Tax exemption certificate', 'Required for tax-exempt organizations. PDF, PNG or JPG, up to 5 MB.', CR.exemptFile, m => CR.exemptFile = m) : null)),
     el('div', {}, capEl('Huddle First\u2019s W-9'), el('div', {class:'group', style:'padding:12px 14px;display:flex;flex-direction:column;gap:10px'},
-      el('span', {class:'muted small', text:'Your business office may need our W-9 to set Huddle First up as a vendor.'}),
-      w9 ? btn('Download our W-9', {icon:'download', id:'cr-w9', onClick:() => downloadStored(w9)}) : el('span', {class:'muted small', text:'Our W-9 will be available to download here soon. Your admins can also download it from their admin console once your account is set up.'}))),
+      el('span', {class:'muted small', text:'Your business office may need our W-9 to set Huddle First up as a vendor. How should we get it to you?'}),
+      ...W9_WAYS.map(([v, t, sub]) => el('label', {class:'chk-row', for:'cr-w9-' + v}, el('input', {type:'radio', name:'cr-w9how', id:'cr-w9-' + v, checked:(CR.w9How || 'download') === v || null, onchange:() => { CR.w9How = v; if (v === 'email' && !CR.w9Email) CR.w9Email = CR.billEmail; S.ui.layoutKey = null; render(); }}), el('span', {}, el('span', {text:t}), el('br'), el('small', {class:'muted', text:sub})))),
+      (CR.w9How || 'download') === 'download' ? (w9 ? btn('Download our W-9', {icon:'download', id:'cr-w9', onClick:() => downloadStored(w9)}) : el('span', {class:'muted small', text:'Our W-9 will be available to download here soon. Your admins can also download it from their admin console once your account is set up.'})) : null,
+      CR.w9How === 'email' ? wizField('w9email', 'Send it to', 'w9Email', {type:'email', ac:'email', hint:'We email it from a Huddle First address. We never ask you to send us tax forms by email.'}) : null,
+      CR.w9How === 'portal' ? wizField('w9portal', 'Vendor portal link (optional)', 'w9Portal', {type:'url', hint:'We\u2019ll upload it there. If the portal sends us an invite, it will come to the contact email you gave.'}) : null,
+      CR.w9How && CR.w9How !== 'download' ? wizField('w9note', 'Anything we should know (optional)', 'w9Note', {ph:'For example, a vendor number or who to address it to'}) : null)),
     ...wizNext('Continue', () => {
+      if (CR.w9How === 'email' && !EMAIL_RE.test(String(CR.w9Email || '').trim())) return 'Enter the email where we should send our W-9.';
+      if (CR.w9How === 'portal' && String(CR.w9Portal || '').trim() && !/^https:\/\/[^\s]+$/i.test(String(CR.w9Portal).trim())) return 'Enter the vendor portal link starting with https://, or leave it blank.';
       if (!CR.billName.trim()) return 'Enter the billing contact\u2019s name.';
       if (!EMAIL_RE.test(String(CR.billEmail).trim())) return 'Enter a valid email for invoices.';
       if (!String(CR.bLine1).trim() || !String(CR.bCity).trim()) return 'Enter the street address and city.';
@@ -3521,6 +3530,7 @@ async function submitApplication(){
     seats:n, price:q.price, tier:q.tier, annual:q.annual, termYears:TERM_YEARS, etfShare:ETF_SHARE,
     admins:CR.admins.filter(Boolean),
     billing:{name:CR.billName.trim(), email:String(CR.billEmail).trim().toLowerCase(), phone:String(CR.billPhone || '').trim(), address:{country:CR.bCountry, line1:String(CR.bLine1).trim(), line2:String(CR.bLine2 || '').trim(), city:String(CR.bCity).trim(), region:String(CR.bRegion).trim(), postal:String(CR.bPostal).trim().toUpperCase()}, method:CR.payMethod, po:String(CR.po || '').trim(), poLater:!String(CR.po || '').trim()},
+    w9:{how:CR.w9How || 'download', email:CR.w9How === 'email' ? String(CR.w9Email || '').trim().toLowerCase() : '', portal:CR.w9How === 'portal' ? String(CR.w9Portal || '').trim() : '', note:CR.w9How && CR.w9How !== 'download' ? String(CR.w9Note || '').trim().slice(0, 300) : ''},
     taxExempt:CR.exempt === 'yes', docs:{po:CR.poFile || null, exempt:CR.exempt === 'yes' ? CR.exemptFile : null},
     signature:{name:CR.signName.trim(), title:CR.signTitle.trim(), at:now()}, status:'pending'};
   const ok = await put('orgapps/' + id, app);
@@ -3572,7 +3582,7 @@ function drawTeam(){
     const g = el('div', {class:'group'});
     if (!list.length) g.append(el('div', {class:'row muted small', text:k === 'pending' ? 'No applications waiting.' : 'None.'}));
     list.forEach(x => g.append(el('button', {type:'button', class:'row', onclick:() => openAppSheet(x)},
-      el('span', {class:'lbl'}, el('span', {style:'font-weight:600', text:x.name}), el('small', {text:[x.type === 'company' ? 'Business' : 'School or district', x.state, x.seats.toLocaleString() + ' licenses', money(x.annual) + '/yr', fmtWhen(x.at)].join(' · ')})), icon('fwd'))));
+      el('span', {class:'lbl'}, el('span', {style:'font-weight:600', text:x.name}), el('small', {text:[x.type === 'company' ? 'Business' : 'School or district', x.state, x.seats.toLocaleString() + ' licenses', money(x.annual) + '/yr', fmtWhen(x.at)].concat(x.w9 && x.w9.how !== 'download' && !x.w9SentAt ? ['W-9 to send'] : []).join(' · ')})), icon('fwd'))));
     out.push(el('div', {}, capEl(t, String(list.length)), g));
   });
   body.replaceChildren(...out);
@@ -3590,7 +3600,12 @@ function openAppSheet(x){
       x.billing && x.billing.method ? row('Pays by', ({ach:'Bank transfer (ACH)', check:'Check', card:'Card'})[x.billing.method]) : null,
       x.billing ? row('PO number', x.billing.po || 'Coming later') : null,
       row('Sales tax', x.taxExempt ? 'Exempt, certificate on file' : 'Calculated on each invoice from the billing address'),
+      row('W-9', w9Label(x.w9) + (x.w9 && x.w9.note ? ' \u00b7 ' + x.w9.note : '') + (x.w9 && x.w9.how !== 'download' ? (x.w9SentAt ? ' \u00b7 Sent ' + new Date(x.w9SentAt).toLocaleDateString() : ' \u00b7 Not sent yet') : '')),
       row('Signed by', x.signature.name + ', ' + x.signature.title + ' · ' + new Date(x.signature.at).toLocaleString())));
+    if (x.w9 && x.w9.how !== 'download') body.append(el('div', {class:'row', style:'gap:8px;flex-wrap:wrap'},
+      TEAM.w9 && x.w9.how === 'email' ? btn('Download W-9 to attach', {kind:'sm', icon:'download', id:'ap-w9dl', onClick:() => downloadStored(TEAM.w9)}) : null,
+      x.w9.how === 'portal' && /^https:\/\//i.test(x.w9.portal || '') ? el('a', {class:'btn sm', id:'ap-w9portal', href:x.w9.portal, target:'_blank', rel:'noopener noreferrer', text:'Open their portal'}) : null,
+      btn(x.w9SentAt ? 'Mark W-9 not sent' : 'Mark W-9 sent', {kind:'sm' + (x.w9SentAt ? '' : ' accent'), id:'ap-w9sent', onClick:async () => { const y = Object.assign({}, x, {w9SentAt:x.w9SentAt ? null : now()}); await put('orgapps/' + x.id, y); Object.assign(x, y); toast(y.w9SentAt ? 'Marked as sent.' : 'Marked as not sent.'); closeSheet(); openAppSheet(x); }})));
     const docs = [['PO document', (x.docs || {}).po], ['Tax exemption certificate', (x.docs || {}).exempt]].filter(d => d[1]);
     if (docs.length) body.append(el('div', {}, capEl('Documents'), el('div', {class:'group'}, ...docs.map(([t, m]) => el('div', {class:'row'}, el('span', {class:'lbl'}, el('span', {text:t}), el('small', {text:m.name + ' \u00b7 ' + fileSize(m.size)})), btn('Download', {kind:'sm', onClick:() => downloadStored(m)}))))));
     else if (x.taxExempt) body.append(el('p', {class:'err', text:'Marked tax exempt, but no certificate was uploaded.'}));
@@ -3996,7 +4011,7 @@ async function demoSeed(){
   const apps = [
     app({id:'demo-riverside', ago:5, type:'school', name:'Riverside Unified School District', state:'California', domains:['riversideusd.org'], schools:['Riverside High', 'Oak Street Elementary'],
       contact:{name:'Jordan Ellis', title:'Chief Technology Officer', email:'jordan.ellis@riversideusd.org', phone:'(555) 310-2200'}, seats:250, price:q1.price, tier:q1.tier, annual:q1.annual,
-      admins:['jordan.ellis@riversideusd.org', 'sam.ortiz@riversideusd.org'], billing:{name:'Accounts Payable', email:'ap@riversideusd.org', phone:'(555) 310-2210', address:{country:'US', line1:'500 Riverside Ave', line2:'', city:'Riverside', region:'California', postal:'92501'}, method:'ach', po:'PO-77821'},
+      admins:['jordan.ellis@riversideusd.org', 'sam.ortiz@riversideusd.org'], billing:{name:'Accounts Payable', email:'ap@riversideusd.org', phone:'(555) 310-2210', address:{country:'US', line1:'500 Riverside Ave', line2:'', city:'Riverside', region:'California', postal:'92501'}, method:'ach', po:'PO-77821'}, w9:{how:'email', email:'ap@riversideusd.org', portal:'', note:'Vendor packet goes to Accounts Payable, attn. Lena Brooks'},
       taxExempt:true, signature:{name:'Jordan Ellis', title:'Chief Technology Officer', at:now() - 5 * 3600000}}),
     app({id:'demo-brightpath', ago:28, type:'company', name:'Brightpath Consulting', state:'New York', domains:['brightpath.co'], schools:[],
       contact:{name:'Priya Shah', title:'Head of Operations', email:'priya@brightpath.co', phone:'(555) 600-1188'}, seats:40, price:q2.price, tier:q2.tier, annual:q2.annual,
