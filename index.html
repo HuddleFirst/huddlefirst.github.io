@@ -3117,7 +3117,7 @@ function admLicenses(){
     el('div', {class:'dt-grid'}, el('div', {class:'stack'}, el('label', {class:'label', for:'lic-seats', text:'Seats purchased'}), seats), el('div', {class:'stack'}, el('label', {class:'label', for:'lic-price', text:'Price per seat per year (USD)'}), price)),
     el('div', {class:'row', style:'padding:0'}, el('span', {text:'Annual total'}), total),
     btn('Save contract', {kind:'accent', onClick:async () => { const s = Math.max(0, Math.round(Number(seats.value) || 0)); if (s < used){ toast('You have ' + used + ' licenses assigned. Unassign some first, or buy at least ' + used + ' seats.'); return; } await saveAdminSettings({seats:s, price:Math.max(0, Number(price.value) || 0)}); logAdmin('Set seats to ' + s); toast('Saved.'); }})),
-    el('p', {class:'foot', text:(ORG.settings.type === 'company' ? 'List price is $100 per licensed employee per year.' : 'Schools pay $50 to $80 per licensed staff member per year, depending on size. License the staff who need it: teachers, administrators, instructional support staff, paraprofessionals, tutors and assistants. Students are never licensed.') + ' Enter the price from your contract. Licenses let people host huddles; anyone in your organization can join without one.'})));
+    el('p', {class:'foot', text:(ORG.settings.type === 'company' ? 'Businesses pay as low as $60 per licensed employee per year ($60 to $100), depending on size.' : 'Schools pay as low as $50 per licensed employee per year ($50 to $80), depending on size. License the staff who need it: teachers, administrators, instructional support staff, paraprofessionals, tutors and assistants. Students are never licensed.') + ' Enter the price from your contract. Licenses let people host huddles; anyone in your organization can join without one.'})));
   const assign = async (filter, label) => {
     const want = ORG.staff.filter(s => !s.license && inScope(s) && filter(s));
     const free = Math.max(0, (a.seats || 0) - used);
@@ -3303,18 +3303,22 @@ function openMyClassesSheet(){
 }
 
 /* ================= create an organization account ================= */
-// Pricing: schools pay per licensed staff member by size; businesses pay a flat list price.
+// Pricing: schools and businesses pay per licensed employee, by size (schools as low as $50, businesses as low as $60).
 // Placeholder tier boundaries, kept in one place so they are easy to change.
 const SCHOOL_TIERS = [
-  {max:99, price:80, label:'Up to 99 licensed staff'},
-  {max:499, price:70, label:'100 to 499 licensed staff'},
-  {max:1999, price:60, label:'500 to 1,999 licensed staff'},
-  {max:Infinity, price:50, label:'2,000 or more licensed staff'}];
-const BUSINESS_PRICE = 100;
+  {max:99, price:80, label:'Up to 99 licensed employees'},
+  {max:499, price:70, label:'100 to 499 licensed employees'},
+  {max:1999, price:60, label:'500 to 1,999 licensed employees'},
+  {max:Infinity, price:50, label:'2,000 or more licensed employees'}];
+const BUSINESS_TIERS = [
+  {max:99, price:100, label:'Up to 99 licensed employees'},
+  {max:499, price:85, label:'100 to 499 licensed employees'},
+  {max:1999, price:70, label:'500 to 1,999 licensed employees'},
+  {max:Infinity, price:60, label:'2,000 or more licensed employees'}];
 const TERM_YEARS = 3, ETF_SHARE = 0.5;
 const US_STATES = 'Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,District of Columbia,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming'.split(',');
 const money = n => '$' + Number(n || 0).toLocaleString(undefined, {minimumFractionDigits:0, maximumFractionDigits:2});
-function tierFor(type, seats){ if (type === 'company') return {price:BUSINESS_PRICE, label:'Business list price'}; return SCHOOL_TIERS.find(t => seats <= t.max) || SCHOOL_TIERS[SCHOOL_TIERS.length - 1]; }
+function tierFor(type, seats){ const T = type === 'company' ? BUSINESS_TIERS : SCHOOL_TIERS; return T.find(t => seats <= t.max) || T[T.length - 1]; }
 function quote(type, seats){ const t = tierFor(type, seats), annual = seats * t.price; return {price:t.price, tier:t.label, annual, total:annual * TERM_YEARS, etf1:annual * (TERM_YEARS - 1) * ETF_SHARE, etf2:annual * (TERM_YEARS - 2) * ETF_SHARE}; }
 /* ----- documents (stored in chunks so larger PDFs fit) ----- */
 const FILE_MAX = 5 * 1024 * 1024, FILE_CHUNK = 180000;
@@ -3438,9 +3442,9 @@ function wizLicenses(){
   const draw = () => {
     const n = Math.max(0, Math.round(Number(seats.value) || 0)), q = quote(CR.type, n);
     const t = el('table', {class:'tier-table'});
-    t.append(el('thead', {}, el('tr', {}, el('th', {text:school ? 'Size' : 'Plan'}), el('th', {text:'Per user, per year'}))));
+    t.append(el('thead', {}, el('tr', {}, el('th', {text:'Size'}), el('th', {text:'Per user, per year'}))));
     const tb = el('tbody');
-    (school ? SCHOOL_TIERS : [{label:'Businesses and organizations', price:BUSINESS_PRICE}]).forEach(r => tb.append(el('tr', {class:n && (school ? tierFor('school', n) === r : true) ? 'on' : ''}, el('td', {text:r.label}), el('td', {text:money(r.price)}))));
+    (school ? SCHOOL_TIERS : BUSINESS_TIERS).forEach(r => tb.append(el('tr', {class:n && tierFor(school ? 'school' : 'company', n) === r ? 'on' : ''}, el('td', {text:r.label}), el('td', {text:money(r.price)}))));
     t.append(tb);
     box.replaceChildren(t, n ? el('div', {class:'group quote'},
       el('div', {class:'row'}, el('span', {text:n.toLocaleString() + ' licenses × ' + money(q.price)}), el('b', {text:money(q.annual) + ' per year'})),
@@ -4021,7 +4025,7 @@ const TRUST = {
     'AI summaries are optional. Schools can turn them off for students.',
     'Your organization can ask us to export or delete its data at any time.']},
   terms:{title:'Terms', lead:'Organizations use Huddle First under a 3-year license agreement, billed annually.', items:[
-    'Each licensed staff member gets an account. Students are always free.',
+    'Each licensed employee gets an account. Students are always free.',
     'Your organization owns the content its people create.',
     'Use Huddle First for teaching, learning and work, and respect the people in your huddles.',
     'The signed license agreement covers billing, renewal and early termination.']},
