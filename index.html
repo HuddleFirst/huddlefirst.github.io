@@ -4039,7 +4039,7 @@ const TRUST = {
     'Tax forms and certificates are uploaded inside the app, never sent as email attachments. We will never ask you to email us a tax form.',
     'Hosts control who can edit, and admins control licenses and policies.']},
   support:{title:'Support', lead:'We’re here to help.', items:[
-    'Email support@wehuddlefirst.com. We reply within one business day.',
+    'Email wehuddlefirst@gmail.com. We reply within one business day.',
     'Admins can also reach us from the admin console.',
     'For billing, include your organization name and PO number.']}
 };
@@ -4048,7 +4048,7 @@ function openTrust(k){
   openSheet(t.title, body => {
     body.append(el('p', {style:'margin:0 0 4px;font-size:17px;font-weight:600', text:t.lead}),
       el('ul', {class:'trust-list', style:'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.45'}, ...t.items.map(x => el('li', {text:x}))),
-      el('p', {class:'muted small', style:'margin:8px 0 0', text:k === 'privacy' || k === 'terms' ? 'This is a plain-language summary. The full ' + t.title.toLowerCase() + ' document is being finalized.' : 'Questions? support@wehuddlefirst.com'}));
+      el('p', {class:'muted small', style:'margin:8px 0 0', text:k === 'privacy' || k === 'terms' ? 'This is a plain-language summary. The full ' + t.title.toLowerCase() + ' document is being finalized.' : 'Questions? wehuddlefirst@gmail.com'}));
   });
 }
 function trustLinks(){
