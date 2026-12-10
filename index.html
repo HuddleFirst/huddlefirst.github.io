@@ -426,6 +426,8 @@ button.row:hover{background:var(--fill)}
 
 .row .seg{flex:1 1 220px;max-width:100%}
 .seg button{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.seg[aria-label="Activity panel"]{grid-auto-columns:auto}
+.seg[aria-label="Activity panel"] button{padding:0 10px;overflow:visible}
 .class-panel{margin-top:10px;padding-left:12px;border-left:3px solid var(--accent);animation:dropIn .2s ease}
 @keyframes dropIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 
@@ -1602,7 +1604,7 @@ function switchEl(label, value, onChange, disabled){
 function switchRow(label, sub, value, onChange, disabled){
   return el('div', {class:'row'}, el('div', {class:'lbl'}, el('span', {text:label}), sub ? el('small', {text:sub}) : null), switchEl(label, value, onChange, disabled));
 }
-const START_TIP = 'Choose how the main board looks when the huddle opens. Blank board starts empty. Brainstorm, Retrospective, and Know, Want, Learned add labeled columns that people fill with sticky notes. You can still move, edit or delete the columns later, and add templates to other pages from the page menu.';
+const START_TIP = 'Choose how the main board looks when the huddle opens. Blank board starts empty. Brainstorm, Retrospective, and Know, Want, Learned add labeled columns that collaborators fill with sticky notes. You can still move, edit or delete the columns later, and add templates to other pages from the page menu.';
 const capTip = (a, label, text) => el('div', {class:'cap'}, el('span', {class:'lbl-tip'}, a, tip(label, text)));
 const capEl = (a, b) => el('div', {class:'cap'}, el('span', {text:a}), b ? el('span', {text:b}) : null);
 function actionRow(iconName, label, sub, onClick, danger){
@@ -1629,8 +1631,8 @@ function openShareSheet(hid){
     f.addEventListener('focus', () => f.select());
     body.append(el('div', {}, capEl(h.name || 'Huddle'), f),
       btn('Copy link', {kind:'accent big', icon:'link', onClick:() => copyText(link, 'Link copied.', f)}));
-    if (h.passcode) body.append(el('div', {class:'group'}, el('div', {class:'row'}, el('span', {text:'Passcode'}), el('b', {text:h.passcode}))), el('p', {class:'foot', style:'margin-top:-14px', text:'Send the passcode separately so only invited people can join.'}));
-    body.append(el('div', {class:'note-box'}, icon('info'), el('span', {text:"The link opens this huddle directly. People also need access to the Huddle First page itself: share it with them once from the page's Share menu."})));
+    if (h.passcode) body.append(el('div', {class:'group'}, el('div', {class:'row'}, el('span', {text:'Passcode'}), el('b', {text:h.passcode}))), el('p', {class:'foot', style:'margin-top:-14px', text:'Send the passcode separately so only invited collaborators can join.'}));
+    body.append(el('div', {class:'note-box'}, icon('info'), el('span', {text:"The link opens this huddle directly. Collaborators also need access to the Huddle First page itself: share it with them once from the page's Share menu."})));
   });
 }
 
@@ -1643,8 +1645,8 @@ async function ensureProfiles(ids){
 function inviteField(invited, onChange){
   const box = el('div', {class:'stack'});
   const chips = el('div', {class:'mchips'});
-  const inp = el('input', {class:'field', id:'invite-input', type:'text', placeholder:'Name or email', autocomplete:'off', 'aria-label':'Invite people by name or email'});
-  const list = el('div', {class:'sugg-list', hidden:true, role:'listbox', 'aria-label':'People in your organization'});
+  const inp = el('input', {class:'field', id:'invite-input', type:'text', placeholder:'Name or email', autocomplete:'off', 'aria-label':'Invite collaborators by name or email'});
+  const list = el('div', {class:'sugg-list', hidden:true, role:'listbox', 'aria-label':'Collaborators in your organization'});
   const drawChips = () => {
     chips.replaceChildren();
     invited.forEach(k => {
@@ -1780,7 +1782,7 @@ function settingsForm(d, opts){
 
   // Joining
   box.append(el('div', {}, capEl('Joining'), el('div', {class:'group'},
-    sw('Only invited people can join', 'People who are not invited are turned away', 'inviteOnly'),
+    sw('Only invited collaborators can join', 'Collaborators who are not invited are turned away', 'inviteOnly'),
     wr,
     switchRow('Require a passcode', null, usePass, v => { usePass = v; passField.hidden = !v; d.passcode = v ? passField.value.trim() : ''; }),
     opts.inHuddle ? sw('Lock huddle', 'No one new can join', 'locked') : null), passField));
@@ -1795,7 +1797,7 @@ function settingsForm(d, opts){
   // Breakouts
   box.append(el('div', {}, capEl('Breakout Spaces'), el('div', {class:'group'},
     pickRow('Default timer', 'How long groups have in their Spaces', (opts.idp || 'st') + '-timer', [[60,'1 minute'],[180,'3 minutes'],[300,'5 minutes'],[600,'10 minutes'],[900,'15 minutes'],[1200,'20 minutes']], d.defaultBreakout, v => d.defaultBreakout = v, {unit:'minutes', scale:60, min:1, max:120}),
-    pickRow('Default group size', 'People per Space', (opts.idp || 'st') + '-size', [[2,'2 people'],[3,'3 people'],[4,'4 people'],[5,'5 people'],[6,'6 people']], d.defaultGroupSize, v => d.defaultGroupSize = v, {unit:'people', scale:1, min:2, max:30}),
+    pickRow('Default group size', 'Collaborators per Space', (opts.idp || 'st') + '-size', [[2,'2 collaborators'],[3,'3 collaborators'],[4,'4 collaborators'],[5,'5 collaborators'],[6,'6 collaborators']], d.defaultGroupSize, v => d.defaultGroupSize = v, {unit:'people', scale:1, min:2, max:30}),
     segRow(['Notes in Spaces', tip('About notes in Spaces', NOTE_TIP + ' This applies while groups work in their Spaces.')], 'Who can edit a note during breakouts', 'Note mode in Spaces', [['individual','Individual'],['shared','Shared']], 'noteModeSpaces'),
     sw('Ask each Space to name itself', null, 'askNames'),
     sw("After Rehuddle, anyone can edit other Spaces' notes", null, 'editAfter'))));
@@ -1900,7 +1902,7 @@ function openScheduleSheet(editId, pre){
         el('div', {}, el('label', {class:'label', for:'sc-date', text:'Date'}), date),
         el('div', {}, el('label', {class:'label', for:'sc-time', text:'Start time'}), time),
         el('div', {}, el('label', {class:'label', for:'sc-dur', text:'Length'}), dur)),
-      el('div', {}, capEl('Invite people', 'Suggestions come from your organization'), inviteField(invited, drawRoles)),
+      el('div', {}, capEl('Invite collaborators', 'Suggestions come from your organization'), inviteField(invited, drawRoles)),
       el('div', {}, capEl('Roles'), rolesBox, el('p', {class:'foot', text:'Co-hosts help run the huddle. An alternative host can start it if you are not there. Only you can make full edits.'})),
       el('div', {}, capEl('Question on the board', 'Optional'), prompt),
       ex ? null : el('div', {}, capTip('Start from', 'About Start from', START_TIP), tplSel),
@@ -1938,7 +1940,7 @@ function openScheduledSheet(hid, fresh, tries){
     const cal = calDetails(h, hid);
     const invitedN = (h.invited || []).length;
     body.append(el('div', {class:'stack'}, el('strong', {style:'font-size:18px', text:h.name}), el('span', {class:'muted', text:fmtWhen(h.scheduledAt) + ' · ' + (h.durationMin || 60) + ' min'})),
-      el('div', {class:'note-box'}, icon('info'), el('span', {text:invitedN ? invitedN + (invitedN === 1 ? ' person' : ' people') + " will see this under Upcoming on their Huddle First home screen. The prototype can't send email, so add it to your calendar to invite them there." : "Add it to your calendar and invite people there. The prototype can't send email."})),
+      el('div', {class:'note-box'}, icon('info'), el('span', {text:invitedN ? invitedN + (invitedN === 1 ? ' person' : ' collaborators') + " will see this under Upcoming on their Huddle First home screen. The prototype can't send email, so add it to your calendar to invite them there." : "Add it to your calendar and invite collaborators there. The prototype can't send email."})),
       el('div', {class:'group'},
         el('a', {class:'row', href:cal.google, target:'_blank', rel:'noopener', style:'text-decoration:none;color:var(--text)'}, el('span', {class:'lead'}, icon('cal'), el('span', {text:'Add to Google Calendar'})), icon('fwd')),
         el('a', {class:'row', href:cal.outlook, target:'_blank', rel:'noopener', style:'text-decoration:none;color:var(--text)'}, el('span', {class:'lead'}, icon('cal'), el('span', {text:'Add to Outlook'})), icon('fwd')),
@@ -1976,7 +1978,7 @@ function openMoreSheet(){
     if (amHost() && !S.ui.asCollab) g1.append(actionRow('gear', 'Huddle settings', 'Name, Classroom mode, waiting room, passcode, lock', openSettingsSheet));
     if (canShareLink()) g1.append(actionRow('link', 'Share link', null, () => openShareSheet(S.hid)));
     if (hostNow() && !S.state.started) g1.append(actionRow('cal', 'Invite details', 'Calendar links and invite text', () => openScheduledSheet(S.hid)));
-    g1.append(actionRow('people', 'People', 'Waiting room, roles, raised hands', () => { closeSheet(true); openDrawer('people'); }));
+    g1.append(actionRow('people', 'Collaborators', 'Waiting room, roles, raised hands', () => { closeSheet(true); openDrawer('people'); }));
     const g2 = el('div', {class:'group'},
       actionRow('spark', 'Summary and next steps', aiAvailable() ? 'An AI recap of the board' : 'Not available here', openSummarySheet),
       canExport() ? actionRow('download', 'Export board', 'PNG image or PDF', openExportSheet) : null,
@@ -2081,27 +2083,27 @@ function openSpacesSheet(){
       if (!n){
         wrap.append(el('div', {class:'empty-state'},
           el('strong', {text:'No collaborators yet'}),
-          el('span', {class:'muted small', text:'Invite people or share the link. To try breakouts on your own, add test collaborators.'}),
+          el('span', {class:'muted small', text:'Invite collaborators or share the link. To try breakouts on your own, add test collaborators.'}),
           btn('Add 6 test collaborators', {kind:'soft', icon:'flask', onClick:async () => { await addTestPeople(6); setTimeout(() => { groups = makeGroups(candidates(), size); draw(); }, 400); }})));
         return;
       }
       if (usingPre) wrap.append(el('div', {class:'note-box'}, icon('info'), el('span', {text:'Using your saved pre-assignment. Shuffle to start fresh.'})));
       const stepper = el('div', {class:'stepper'}, el('b', {text:String(size)}),
         el('div', {class:'step'},
-          el('button', {type:'button', 'aria-label':'Fewer people per Space', disabled:size <= 2 || null, html:I.minus, onclick:() => { size--; usingPre = false; groups = makeGroups(candidates(), size); picked = null; draw(); }}),
+          el('button', {type:'button', 'aria-label':'Fewer collaborators per Space', disabled:size <= 2 || null, html:I.minus, onclick:() => { size--; usingPre = false; groups = makeGroups(candidates(), size); picked = null; draw(); }}),
           el('i'),
-          el('button', {type:'button', 'aria-label':'More people per Space', disabled:size >= Math.max(2, n) || null, html:I.plus, onclick:() => { size++; usingPre = false; groups = makeGroups(candidates(), size); picked = null; draw(); }})));
+          el('button', {type:'button', 'aria-label':'More collaborators per Space', disabled:size >= Math.max(2, n) || null, html:I.plus, onclick:() => { size++; usingPre = false; groups = makeGroups(candidates(), size); picked = null; draw(); }})));
       wrap.append(el('div', {}, capEl('Group size'),
         el('div', {class:'group'},
           el('div', {class:'row'}, el('span', {text:'Collaborators'}), el('span', {class:'muted', text:n + (invitedKeys.length ? ' (' + invitedKeys.length + ' invited, not here yet)' : '')})),
-          el('div', {class:'row'}, el('span', {text:'People per Space'}), stepper)),
+          el('div', {class:'row'}, el('span', {text:'Collaborators per Space'}), stepper)),
         el('p', {class:'foot', text:sizeSummary(groups)})));
       const grid = el('div', {class:'mini-grid'});
       const live = groups.filter(g => g.length);
       groups.forEach((g, i) => {
         if (!g.length) return;
         const odd = live.length > 1 && g.length !== size;
-        const h = el('div', {class:'mini-h'}, el('span', {text:'Space ' + (i + 1)}), odd ? el('small', {text:g.length + ' people'}) : null);
+        const h = el('div', {class:'mini-h'}, el('span', {text:'Space ' + (i + 1)}), odd ? el('small', {text:g.length + ' collaborators'}) : null);
         if (picked && !g.includes(picked)) h.append(el('button', {type:'button', class:'move-here', text:'Move here', onclick:() => { groups.forEach(x => { const j = x.indexOf(picked); if (j >= 0) x.splice(j, 1); }); g.push(picked); picked = null; draw(); }}));
         const chips = el('div', {class:'mchips'});
         g.forEach(k => { const c = el('button', {type:'button', class:'mchip', 'aria-pressed':String(picked === k), 'aria-label':'Move ' + nameOf(k) + ' to another Space'}, avatar(k), el('span', {text:nameOf(k) + (S.people.has(k) ? '' : ' (invited)')})); c.addEventListener('click', () => { picked = picked === k ? null : k; draw(); }); chips.append(c); });
@@ -2352,7 +2354,7 @@ function renderDrawer(rebuild){
     if (d) d.remove();
     d = el('aside', {class:'drawer', id:'drawer', 'aria-label':'Activity'});
     d.dataset.tab = tab;
-    const tabs = seg('Activity panel', [['people','People'],['chat','Chat'],['qa','Q&A'],['polls','Polls']], tab, v => openDrawer(v));
+    const tabs = seg('Activity panel', [['people','Collaborators'],['chat','Chat'],['qa','Q&A'],['polls','Polls']], tab, v => openDrawer(v));
     d.append(el('div', {class:'dr-head'}, tabs, iconBtn('x', 'Close panel', closeDrawer)), el('div', {class:'dr-body', id:'drBody'}));
     if (tab === 'chat') d.append(chatComposer());
     if (tab === 'qa') d.append(qaComposer());
@@ -2613,7 +2615,7 @@ const KEEP_DAYS = 30;
 function softDelete(h){ const b = Object.assign({}, h, {deleted:true, deletedAt:now(), deletedBy:S.me.key}); delete b.id; return put(P.state(h.id), b); }
 function restoreHuddle(h){ const b = Object.assign({}, h); delete b.id; delete b.deleted; delete b.deletedAt; delete b.deletedBy; return put(P.state(h.id), b); }
 function confirmDeleteHuddle(h){
-  openAlert('Delete “' + (h.name || 'this huddle') + '”?', ((h.invited || []).length ? 'Invited people will no longer see it. ' : '') + 'It moves to Recently deleted, where you can restore it for ' + KEEP_DAYS + ' days.', 'Delete', async () => {
+  openAlert('Delete “' + (h.name || 'this huddle') + '”?', ((h.invited || []).length ? 'Invited collaborators will no longer see it. ' : '') + 'It moves to Recently deleted, where you can restore it for ' + KEEP_DAYS + ' days.', 'Delete', async () => {
     await softDelete(h);
     toast('Moved to Recently deleted.', {label:'Undo', fn:() => restoreHuddle(Object.assign({}, h))});
   });
@@ -2822,7 +2824,7 @@ function mergeRows(oldRows, newRows, replace){
 
 /* ================= admin console view ================= */
 const ADM = {tab:'overview', pplKind:'staff', q:'', roleF:'all', clsQ:'', show:100, imp:null, reveal:{}};
-const ADMIN_TABS = [['overview','Overview'],['admins','Admins'],['people','People'],['classes','Classes'],['import','Import'],['licenses','Licenses'],['policies','Policies'],['signin','Sign-in'],['activity','Admin log']];
+const ADMIN_TABS = [['overview','Overview'],['admins','Admins'],['people','Collaborators'],['classes','Classes'],['import','Import'],['licenses','Licenses'],['policies','Policies'],['signin','Sign-in'],['activity','Admin log']];
 function adminRefresh(){ if (S.screen === 'admin') drawAdminTab(); }
 const SCHOOL_TABS = ['overview','people','classes','licenses','activity'];
 const visibleTabs = () => amAdmin() ? ADMIN_TABS : ADMIN_TABS.filter(t => SCHOOL_TABS.includes(t[0]));
@@ -2860,7 +2862,7 @@ function admOverview(){
       statCard('Students', String(sStudents().length)),
       statCard('Classes', String(sClasses().length)),
       statCard('Licensed here', String(st2.filter(s => s.license).length), Math.max(0, (ORG.admin.seats || 0) - licUsed()) + ' district seats free')));
-    out.push(el('div', {class:'note-box'}, icon('info'), el('span', {text:"You're a school admin for " + mySchool() + '. You manage its people, classes and licenses. District admins handle imports, policies, sign-in and the admin list.'})));
+    out.push(el('div', {class:'note-box'}, icon('info'), el('span', {text:"You're a school admin for " + mySchool() + '. You manage its collaborators, classes and licenses. District admins handle imports, policies, sign-in and the admin list.'})));
     return out;
   }
   out.push(el('div', {class:'stats'},
@@ -2882,13 +2884,13 @@ function admOverview(){
   const g = el('ol', {class:'group checklist'});
   steps.forEach(([t, done, tab]) => g.append(el('li', {class:'row'}, el('span', {class:'lead'}, el('span', {class:'chk' + (done ? ' done' : ''), 'aria-hidden':'true', html:done ? I.check : ''}), el('span', {text:t + (done ? '' : '')})), done ? el('span', {class:'muted small', text:'Done'}) : btn('Go', {kind:'sm soft', onClick:() => { ADM.tab = tab; document.querySelectorAll('.adm-tab').forEach(b => b.toggleAttribute('aria-current', b.dataset.k === tab)); document.querySelectorAll('.adm-tab[aria-current]').forEach(b => b.setAttribute('aria-current', 'page')); drawAdminTab(); }}))));
   out.push(el('div', {}, capEl('Set up'), g));
-  out.push(el('div', {class:'note-box'}, icon('lock'), el('span', {text:'Student records, SASIDs and license details are only visible to admins. Teachers and staff see names and emails so they can invite people, and teachers see their own class rosters.'})));
+  out.push(el('div', {class:'note-box'}, icon('lock'), el('span', {text:'Student records, SASIDs and license details are only visible to admins. Teachers and staff see names and emails so they can invite collaborators, and teachers see their own class rosters.'})));
   return out;
 }
 function maskId(id, key){ id = String(id || ''); if (ADM.reveal[key]) return id; return id.length > 4 ? '•••' + id.slice(-4) : '••••'; }
 function admPeople(){
   const out = [];
-  const search = el('input', {class:'field', id:'adm-q', type:'search', placeholder:ADM.pplKind === 'staff' ? 'Search name, email, title or department' : 'Search name, email or SASID', value:ADM.q, 'aria-label':'Search people', style:'height:42px;font-size:16px'});
+  const search = el('input', {class:'field', id:'adm-q', type:'search', placeholder:ADM.pplKind === 'staff' ? 'Search name, email, title or department' : 'Search name, email or SASID', value:ADM.q, 'aria-label':'Search collaborators', style:'height:42px;font-size:16px'});
   search.addEventListener('input', () => { ADM.q = search.value; ADM.show = 100; drawList(); });
   const roleSel = el('select', {class:'field pick', id:'adm-role', 'aria-label':'Filter by role'});
   [['all','All roles'],['teacher','Teachers'],['admin','Administrators'],['support','Instructional support'],['staff','Other staff'],['nolic','No license']].forEach(([v, t]) => roleSel.append(el('option', {value:v, text:t, selected:ADM.roleF === v || null})));
@@ -3057,7 +3059,7 @@ function admImport(){
   out.push(el('div', {}, capEl('Match your columns'), mapBox, el('p', {class:'foot', text:'Use either Full name, or First name and Last name.' + (imp.type === 'staff' ? ' Roles containing "teacher" become teachers; "admin" or "principal" become administrators; "paraprofessional", "tutor", "assistant", "aide" or "support" become instructional support.' : '')})));
   const prev = el('div', {});
   out.push(prev);
-  const replaceRow = el('div', {class:'group'}, switchRow('Replace everything already on file', 'Off: add new people and update existing ones', imp.replace, v => imp.replace = v));
+  const replaceRow = el('div', {class:'group'}, switchRow('Replace everything already on file', 'Off: add new collaborators and update existing ones', imp.replace, v => imp.replace = v));
   out.push(replaceRow);
   const go = btn('Import', {kind:'accent big', id:'impGo'});
   out.push(go);
@@ -3117,7 +3119,7 @@ function admLicenses(){
     el('div', {class:'dt-grid'}, el('div', {class:'stack'}, el('label', {class:'label', for:'lic-seats', text:'Seats purchased'}), seats), el('div', {class:'stack'}, el('label', {class:'label', for:'lic-price', text:'Price per seat per year (USD)'}), price)),
     el('div', {class:'row', style:'padding:0'}, el('span', {text:'Annual total'}), total),
     btn('Save contract', {kind:'accent', onClick:async () => { const s = Math.max(0, Math.round(Number(seats.value) || 0)); if (s < used){ toast('You have ' + used + ' licenses assigned. Unassign some first, or buy at least ' + used + ' seats.'); return; } await saveAdminSettings({seats:s, price:Math.max(0, Number(price.value) || 0)}); logAdmin('Set seats to ' + s); toast('Saved.'); }})),
-    el('p', {class:'foot', text:(ORG.settings.type === 'company' ? 'Businesses pay as low as $60 per licensed employee per year ($60 to $100), depending on size.' : 'Schools pay as low as $50 per licensed employee per year ($50 to $80), depending on size. License the staff who need it: teachers, administrators, instructional support staff, paraprofessionals, tutors and assistants. Students are never licensed.') + ' Enter the price from your contract. Licenses let people host huddles; anyone in your organization can join without one.'})));
+    el('p', {class:'foot', text:(ORG.settings.type === 'company' ? 'Businesses pay as low as $60 per licensed employee per year ($60 to $100), depending on size.' : 'Schools pay as low as $50 per licensed employee per year ($50 to $80), depending on size. License the staff who need it: teachers, administrators, instructional support staff, paraprofessionals, tutors and assistants. Students are never licensed.') + ' Enter the price from your contract. Licenses let collaborators host huddles; anyone in your organization can join without one.'})));
   const assign = async (filter, label) => {
     const want = ORG.staff.filter(s => !s.license && inScope(s) && filter(s));
     const free = Math.max(0, (a.seats || 0) - used);
@@ -3132,8 +3134,8 @@ function admLicenses(){
     btn('All administrators', {onClick:() => assign(s => s.role === 'admin', 'all administrators')}),
     btn('All instructional support', {onClick:() => assign(s => s.role === 'support', 'all instructional support staff')}),
     btn('All staff', {onClick:() => assign(() => true, 'all staff')}),
-    btn(sc ? 'Unassign everyone here' : 'Unassign everyone', {kind:'ghost', disabled:!sStaff().some(x => x.license) || null, onClick:() => openAlert('Unassign ' + sStaff().filter(x => x.license).length + ' licenses?', 'People without a license can still join huddles but cannot host them.', 'Unassign', async () => { await saveStaff(ORG.staff.map(s => inScope(s) ? Object.assign({}, s, {license:false}) : s)); await publishDirectory(); logAdmin('Unassigned all licenses' + (sc ? ' at ' + sc : '')); toast('Unassigned.'); adminRefresh(); })}))),
-    el('p', {class:'foot', text:'To license one person, open them on the People tab.'})));
+    btn(sc ? 'Unassign everyone here' : 'Unassign everyone', {kind:'ghost', disabled:!sStaff().some(x => x.license) || null, onClick:() => openAlert('Unassign ' + sStaff().filter(x => x.license).length + ' licenses?', 'Collaborators without a license can still join huddles but cannot host them.', 'Unassign', async () => { await saveStaff(ORG.staff.map(s => inScope(s) ? Object.assign({}, s, {license:false}) : s)); await publishDirectory(); logAdmin('Unassigned all licenses' + (sc ? ' at ' + sc : '')); toast('Unassigned.'); adminRefresh(); })}))),
+    el('p', {class:'foot', text:'To license one person, open them on the Collaborators tab.'})));
   return out;
 }
 function openSeatRequest(){
@@ -3157,7 +3159,7 @@ function admPolicies(){
     sw('Students can create their own huddles', null, 'studentsHost'),
     el('div', {class:'row', style:'flex-wrap:wrap'}, el('span', {text:'Students can message'}), seg('Student chat default', [['all','Everyone'],['teacher','Teacher only'],['off','Off']], p.studentChat, v => p.studentChat = v)))));
   out.push(el('div', {}, capEl('Everyone'), el('div', {class:'group'},
-    sw('Require a license to host', 'People without one can still join', 'requireLicense'),
+    sw('Require a license to host', 'Collaborators without one can still join', 'requireLicense'),
     sw('Allow invites outside your email domains', 'Set your domains on the Sign-in tab', 'outside'))));
   out.push(btn('Save policies', {kind:'accent big', onClick:async () => { await saveOrgSettings({policies:p, policiesReviewed:true}); logAdmin('Updated policies'); toast('Policies saved.'); }}));
   return out;
@@ -3195,7 +3197,7 @@ function admAdmins(){
       if (d && d.kind === 'student'){ err.textContent = 'Students cannot be admins.'; err.hidden = false; return; }
       const doms = ORG.settings.domains || [];
       if (doms.length && !doms.some(x => email.endsWith('@' + x) || email.endsWith('.' + x))){ err.textContent = 'Admins must use a district email (' + doms.map(x => '@' + x).join(', ') + ').'; err.hidden = false; return; }
-      openAlert('Make ' + ((d && d.name) || email) + ' a district admin?', 'They will be able to manage people, rosters, licenses, policies and other admins for your district.', 'Make admin', async () => {
+      openAlert('Make ' + ((d && d.name) || email) + ' a district admin?', 'They will be able to manage collaborators, rosters, licenses, policies and other admins for your district.', 'Make admin', async () => {
         await saveOrgSettings({admins:cur.concat(email)}); await logAdmin('Added ' + email + ' as district admin'); toast('Admin added.');
       }, true);
     };
@@ -3228,7 +3230,7 @@ function schoolAdminsSection(){
       }))));
   });
   out.push(el('div', {}, capEl('School admins', String(list.length)), g,
-    el('p', {class:'foot', text:'School admins manage people, classes and licenses for one school. They can\'t import rosters, change district policies or sign-in, or manage admins. They don\'t count toward the limit of ' + MAX_ADMINS + '.'})));
+    el('p', {class:'foot', text:'School admins manage collaborators, classes and licenses for one school. They can\'t import rosters, change district policies or sign-in, or manage admins. They don\'t count toward the limit of ' + MAX_ADMINS + '.'})));
   const inp = el('input', {class:'field', id:'sa-email', type:'email', placeholder:'principal@district.org', autocomplete:'off', 'aria-label':'School admin email', style:'height:42px;font-size:16px'});
   const sel = el('select', {class:'field pick', id:'sa-school', 'aria-label':'School'});
   sel.append(el('option', {value:'', text:schools.length ? 'Choose a school' : 'Type a school name below'}));
@@ -3248,7 +3250,7 @@ function schoolAdminsSection(){
     if (d && d.kind === 'student'){ err.textContent = 'Students cannot be admins.'; err.hidden = false; return; }
     const doms = ORG.settings.domains || [];
     if (doms.length && !doms.some(x => email.endsWith('@' + x) || email.endsWith('.' + x))){ err.textContent = 'Admins must use a district email (' + doms.map(x => '@' + x).join(', ') + ').'; err.hidden = false; return; }
-    openAlert('Make ' + ((d && d.name) || email) + ' a school admin for ' + school + '?', 'They will manage people, classes and licenses for that school.', 'Make school admin', async () => {
+    openAlert('Make ' + ((d && d.name) || email) + ' a school admin for ' + school + '?', 'They will manage collaborators, classes and licenses for that school.', 'Make school admin', async () => {
       await saveOrgSettings({schoolAdmins:schoolAdmins().concat({email, school})}); await logAdmin('Added ' + email + ' as school admin for ' + school); toast('School admin added.');
     }, true);
   };
@@ -3271,13 +3273,13 @@ function admSignin(){
     el('div', {class:'row'}, el('div', {class:'lbl'}, el('span', {text:'Google Workspace'}), el('small', {text:'Sign in with school or work Google accounts, and sync users automatically'})), el('span', {class:'tag gray', text:'Full version'})),
     el('div', {class:'row'}, el('div', {class:'lbl'}, el('span', {text:'Microsoft Entra ID'}), el('small', {text:'Sign in with Microsoft accounts, and sync users automatically'})), el('span', {class:'tag gray', text:'Full version'})),
     el('div', {class:'row'}, el('div', {class:'lbl'}, el('span', {text:'Clever or ClassLink'}), el('small', {text:'Rosters sync from your student information system with no CSV files'})), el('span', {class:'tag gray', text:'Full version'}))),
-    el('p', {class:'foot', text:'In this prototype, people sign in through Claude and are matched to your directory by email.'})));
+    el('p', {class:'foot', text:'In this prototype, collaborators sign in through Claude and are matched to your directory by email.'})));
   return out;
 }
 function admActivity(){
   const sc = mySchool();
   const rows = sc ? ORG.log.filter(e => e.school && sameSchool(e.school, sc)) : ORG.log;
-  const note = el('div', {class:'note-box'}, icon('lock'), el('span', {text:'This log lists changes admins make' + (sc ? ' at ' + sc : '') + ', such as imports, licenses and policies. Admins never see what license holders do in Huddle First: their huddles, boards, chats and usage stay private to them and the people they invite.'}));
+  const note = el('div', {class:'note-box'}, icon('lock'), el('span', {text:'This log lists changes admins make' + (sc ? ' at ' + sc : '') + ', such as imports, licenses and policies. Admins never see what license holders do in Huddle First: their huddles, boards, chats and usage stay private to them and the collaborators they invite.'}));
   if (!rows.length) return [note, el('p', {class:'muted', text:'Nothing yet.'})];
   const g = el('div', {class:'group'});
   rows.slice(0, 200).forEach(e => g.append(el('div', {class:'row'}, el('div', {class:'lbl'}, el('span', {text:e.text}), el('small', {text:(e.name || 'Admin') + ' \u00b7 ' + fmtWhen(e.at)})))));
@@ -3418,7 +3420,7 @@ function wizOrg(){
     el('div', {class:'stack'}, el('span', {class:'label', text:'Type of organization'}), seg('Type of organization', [['school','School or district'],['company','Business or organization']], CR.type, v => { CR.type = v; S.ui.layoutKey = null; render(); })),
     wizField('name', school ? 'District or school name' : 'Organization name', 'name', {ph:school ? 'Lincoln Unified School District' : 'Acme Corporation'}),
     el('div', {class:'stack'}, el('label', {class:'label', for:'cr-state', text:'State'}), st, el('span', {class:'muted small', text:'Huddle First is available to organizations in the United States.'})),
-    wizField('domains', 'Email domains', 'domains', {ph:school ? 'lincolnusd.org, students.lincolnusd.org' : 'acme.com', hint:'Every domain your ' + (school ? 'staff and students' : 'people') + ' use, separated by commas.'}),
+    wizField('domains', 'Email domains', 'domains', {ph:school ? 'lincolnusd.org, students.lincolnusd.org' : 'acme.com', hint:'Every domain your ' + (school ? 'staff and students' : 'collaborators') + ' use, separated by commas.'}),
     school ? wizField('schools', 'Schools (optional)', 'schools', {textarea:true, ph:'Lincoln High\nWashington Middle', hint:'One per line. You can add more later.'}) : null,
     el('div', {}, capEl('Your contact information'), el('div', {class:'group', style:'padding:12px 14px;display:flex;flex-direction:column;gap:12px'},
       wizField('cname', 'Full name', 'contactName', {ac:'name'}), wizField('ctitle', 'Title', 'contactTitle', {ph:school ? 'Director of Technology' : 'IT Manager', ac:'organization-title'}),
@@ -3453,7 +3455,7 @@ function wizLicenses(){
   seats.addEventListener('input', () => { CR.seats = seats.value; draw(); });
   draw();
   return [
-    el('p', {class:'muted', style:'margin:0', text:school ? 'Schools license the staff who need to host huddles: teachers, administrators, instructional support staff, paraprofessionals, tutors and assistants. Students never need a license.' : 'License the people who need to host huddles. Anyone in your organization can join without one.'}),
+    el('p', {class:'muted', style:'margin:0', text:school ? 'Schools license the staff who need to host huddles: teachers, administrators, instructional support staff, paraprofessionals, tutors and assistants. Students never need a license.' : 'License the collaborators who need to host huddles. Anyone in your organization can join without one.'}),
     el('div', {class:'stack'}, el('label', {class:'label', for:'cr-seats', text:'How many licenses do you need?'}), seats, el('span', {class:'muted small', text:'You can add more later. Your price per user is set by your total.'})),
     box,
     el('p', {class:'foot', text:'Larger organizations can talk with us about pricing before signing. Your agreement lists the final price.'}),
@@ -3697,7 +3699,7 @@ function openAppSheet(x){
         const bad = list.find(e => !EMAIL_RE.test(e)); if (bad){ err.textContent = bad + ' is not a valid email.'; err.hidden = false; return; }
         if (new Set(list).size !== list.length){ err.textContent = 'Each admin needs a different email.'; err.hidden = false; return; }
         const s = Math.max(1, Math.round(Number(seats.value) || 0)), p = Math.max(0, Number(price.value) || 0);
-        openAlert('Approve ' + x.name + '?', 'This sets up the organization, starts its ' + x.termYears + '-year agreement today, and gives ' + list.join(', ') + ' admin access.' + (ORG.settings.name && ORG.settings.name !== x.name ? ' In this prototype it replaces ' + ORG.settings.name + '’s settings; people and rosters already imported are kept.' : ''), 'Approve', async () => {
+        openAlert('Approve ' + x.name + '?', 'This sets up the organization, starts its ' + x.termYears + '-year agreement today, and gives ' + list.join(', ') + ' admin access.' + (ORG.settings.name && ORG.settings.name !== x.name ? ' In this prototype it replaces ' + ORG.settings.name + '’s settings; collaborators and rosters already imported are kept.' : ''), 'Approve', async () => {
           const start = now(), end = new Date(start); end.setFullYear(end.getFullYear() + x.termYears);
           await saveOrgSettings({name:x.name, type:x.type, state:x.state, domains:x.domains, admins:list, schoolAdmins:[], status:'active', schools:x.schools, seats:s});
           await saveAdminSettings({seats:s, price:p, contract:{appId:x.id, start, end:end.getTime(), termYears:x.termYears, etfShare:x.etfShare, annual:s * p, signedBy:x.signature, contact:x.contact}});
@@ -3874,7 +3876,7 @@ function admLicenses(){
       el('p', {class:'foot', text:'Normally set from your signed agreement.'})));
   }
   // activations
-  const q = el('input', {class:'field', id:'act-q', type:'search', placeholder:'Search activated people', 'aria-label':'Search activated people', style:'height:42px;font-size:16px'});
+  const q = el('input', {class:'field', id:'act-q', type:'search', placeholder:'Search activated collaborators', 'aria-label':'Search activated collaborators', style:'height:42px;font-size:16px'});
   const g = el('div', {class:'group'});
   const draw = () => {
     const s = q.value.trim().toLowerCase();
@@ -4032,14 +4034,14 @@ const TRUST = {
     'Your organization can ask us to export or delete its data at any time.']},
   terms:{title:'Terms', lead:'Organizations use Huddle First under a 3-year license agreement, billed annually.', items:[
     'Each licensed employee gets an account. Students are always free.',
-    'Your organization owns the content its people create.',
-    'Use Huddle First for teaching, learning and work, and respect the people in your huddles.',
+    'Your organization owns the content its collaborators create.',
+    'Use Huddle First for teaching, learning and work, and respect the collaborators in your huddles.',
     'The signed license agreement covers billing, renewal and early termination.']},
   accessibility:{title:'Accessibility', lead:'Huddle First is built to work for everyone in the room.', items:[
     'Works with keyboards and screen readers, with labeled buttons and visible focus.',
     'Live captions, light and dark themes, and support for reduced motion.',
     'We aim to meet WCAG 2.1 AA. Tell us about anything that gets in your way and we will fix it.']},
-  security:{title:'Security', lead:'Your data is protected at every step.', items:[
+  security:{title:'Security', lead:'Your individual, school or business’s Huddle First account, collaborators and records are protected at every step.', items:[
     'Sign-in through your organization’s Google or Microsoft account. Only your organization’s email domains can activate a license.',
     'Encrypted connections everywhere (HTTPS).',
     'Tax forms and certificates are uploaded inside the app, never sent as email attachments. We will never ask you to email us a tax form.',
@@ -4047,7 +4049,7 @@ const TRUST = {
   support:{title:'Support', lead:'We’re here to help.', items:[
     'Email huddlefirst@gmail.com. We reply within one business day.',
     'Admins can also reach us from the admin console.',
-    'For billing, include your organization name and PO number.']}
+    'For billing, include your individual, school or business organization name and your account administrator name, email, and primary phone number.']}
 };
 function openTrust(k){
   const t = TRUST[k]; if (!t) return;
@@ -4062,11 +4064,11 @@ function trustLinks(){
 }
 
 /* ================= individual plans (people who sign up on their own, outside an organization) ================= */
-// Paid by card only, 30-day free trial, monthly or yearly. Organizations keep their licenses, POs and 3-year agreements.
+// Paid by card only, 14-day free trial, monthly or yearly. Organizations keep their licenses, POs and 3-year agreements.
 const INDIV_PLANS = {
   individual:{label:'Individual', sub:'For anyone who runs huddles on their own', year:99, month:9.99},
   educator:{label:'Educator', sub:'For teachers, tutors and professors buying for their own classes. Students join free.', year:79, month:7.99}};
-const TRIAL_DAYS = 30;
+const TRIAL_DAYS = 14;
 const INDIV = {list:[], loaded:false};
 function subscribeIndiv(){
   DB.collection('indiv').onSnapshot(q => { INDIV.list = q.docs.map(d => Object.assign({id:d.id}, d.data())); INDIV.loaded = true; if (S.screen === 'team') drawTeam(); scheduleRender(); }, onDbErr);
@@ -4100,7 +4102,7 @@ function openIndividual(){
       const save = sel.cycle === 'year' ? Math.round((1 - P.year / (P.month * 12)) * 100) : 0;
       const go = async (k) => {
         err.hidden = true;
-        if (sel.plan === 'educator' && !sel.teach){ err.replaceChildren(el('b', {text:'Confirm that you teach.'}), el('span', {text:' The Educator plan is for people buying for their own classes.'})); err.hidden = false; return; }
+        if (sel.plan === 'educator' && !sel.teach){ err.replaceChildren(el('b', {text:'Confirm that you teach.'}), el('span', {text:' The Educator plan is for teachers and tutors buying for their own classes.'})); err.hidden = false; return; }
         if (signedIn() && S.me.email){
           if (myIndiv()){ closeSheet(true); toast('You already have a plan.'); return; }
           await createIndiv(sel); closeSheet(true); toast('Your ' + P.label + ' plan is ready. Your free trial runs until ' + fmtDay(now() + TRIAL_DAYS * 86400000) + '.'); goHome(); return;
@@ -4182,7 +4184,7 @@ async function demoSeed(){
   await saveAdminSettings({classes, seats:40, price:80, contract:{appId:'demo', start, end:end.getTime(), termYears:3, etfShare:.5, annual:3200, signedBy:{name:'Dana Reyes', title:'Director of Technology', at:start}, contact:{name:'Dana Reyes', title:'Director of Technology', email:DEMO_ROLES.admin.email, phone:''}}});
   await publishDirectory(); await issueCode();
   for (const e of [ana, 'marcus.okafor@' + DOM, 'pat.moss@' + DOM]) await put('orgact/a:' + e, {email:e, name:'', at:now() - 20 * day, active:true, codeVersion:1});
-  await put('indiv/a:jordan.park.tutor@gmail.com', {email:'jordan.park.tutor@gmail.com', name:'Jordan Park', plan:'educator', cycle:'year', at:now() - 6 * day, trialEnds:now() + 24 * day, status:'trial', active:true});
+  await put('indiv/a:jordan.park.tutor@gmail.com', {email:'jordan.park.tutor@gmail.com', name:'Jordan Park', plan:'educator', cycle:'year', at:now() - 6 * day, trialEnds:now() + 8 * day, status:'trial', active:true});
   await put('indiv/a:sam.whitfield@outlook.com', {email:'sam.whitfield@outlook.com', name:'Sam Whitfield', plan:'individual', cycle:'month', at:now() - 40 * day, trialEnds:now() - 10 * day, status:'paying', active:true});
   await logAdmin('Huddle First approved the agreement and issued the license code');
   // Ana's huddles
@@ -4212,7 +4214,7 @@ async function demoSeed(){
 }
 function openDemoSheet(){
   openSheet('Demo: choose who you are', body => {
-    body.append(el('p', {class:'muted', style:'margin:0', text:'This demo uses made-up organizations and people. Switch roles to see each side of the workflow. Nothing is saved: refreshing the page resets everything.'}));
+    body.append(el('p', {class:'muted', style:'margin:0', text:'This demo uses made-up organizations and collaborators. Switch roles to see each side of the workflow. Nothing is saved: refreshing the page resets everything.'}));
     const g = el('div', {class:'group'});
     Object.entries(DEMO_ROLES).forEach(([k, r]) => g.append(el('button', {type:'button', class:'row', id:'demo-' + k, onclick:() => demoSwitch(k)},
       el('span', {class:'lbl'}, el('span', {style:'font-weight:600', text:r.name + ' · ' + r.label}), el('small', {text:r.sub})),
@@ -4481,7 +4483,7 @@ function homeView(){
   if (!S.huddlesLoaded) wrap.append(el('p', {class:'muted', text:'Loading huddles…'}));
   else if (tab === 'home'){
     { const sc = sampleCard(); if (sc) wrap.append(sc); }
-    wrap.append(section('Upcoming', upcoming.slice(0, 3), true, 'Nothing scheduled. Use Schedule to plan a huddle and invite people.'), seeAll('upcoming', upcoming.length));
+    wrap.append(section('Upcoming', upcoming.slice(0, 3), true, 'Nothing scheduled. Use Schedule to plan a huddle and invite collaborators.'), seeAll('upcoming', upcoming.length));
     wrap.append(section('Recent', recentList.slice(0, 3), false, 'Huddles you create or join show up here.'), seeAll('recent', recentList.length));
     if (shared.length) wrap.append(section('Shared with me', shared.slice(0, 3), false, ''), seeAll('shared', shared.length));
   }
@@ -4489,7 +4491,7 @@ function homeView(){
     const hosted = all.filter(isHostOf);
     wrap.append(section('Huddles I host', hosted, false, 'Huddles you create show up here.'));
   }
-  else if (tab === 'upcoming') wrap.append(section('Upcoming', upcoming, true, 'Nothing scheduled. Use Schedule to plan a huddle and invite people.'));
+  else if (tab === 'upcoming') wrap.append(section('Upcoming', upcoming, true, 'Nothing scheduled. Use Schedule to plan a huddle and invite collaborators.'));
   else if (tab === 'recent') wrap.append(section('Recent', recentList, false, 'Huddles you create or join show up here.'));
   else if (tab === 'shared') wrap.append(section('Shared with me', shared, false, 'Huddles you are invited to show up here. You can also open a huddle from a link your host sends.'));
   else if (tab === 'deleted'){
@@ -4554,7 +4556,7 @@ function deletedSection(list){
   return sec;
 }
 function confirmRestore(h){
-  openAlert('Restore “' + (h.name || 'this huddle') + '”?', 'It goes back to your huddles' + ((h.invited || []).length ? ' and invited people can see it again' : '') + '.', 'Restore', async () => {
+  openAlert('Restore “' + (h.name || 'this huddle') + '”?', 'It goes back to your huddles' + ((h.invited || []).length ? ' and invited collaborators can see it again' : '') + '.', 'Restore', async () => {
     await restoreHuddle(h); toast('Restored ' + (h.name || 'huddle') + '.');
   }, true);
 }
@@ -4714,10 +4716,10 @@ function openRespondSheet(h, upcoming){
     if (mine.time) body.append(el('div', {class:'note-box'}, icon('cal'), el('span', {text:'You proposed ' + fmtWhen(mine.time.when) + '. ' + (mine.time.status === 'pending' ? 'Waiting for your host.' : mine.time.status === 'accepted' ? 'Your host accepted it.' : 'Your host kept the original time.')})));
     const g = el('div', {class:'group'}, actionRow('enter', 'Open huddle', null, () => { closeSheet(true); go(h.id); }));
     if (upcoming) g.append(actionRow('cal', 'Propose a new time', 'Your host reviews it', () => openProposeSheet(h)));
-    g.append(actionRow('people', 'Suggest a collaborator', 'Your host approves new people', () => openAddPersonSheet(h)));
+    g.append(actionRow('people', 'Suggest a collaborator', 'Your host approves new collaborators', () => openAddPersonSheet(h)));
     if (invited) g.append(mine.declined ? actionRow('check', 'I can make it after all', null, () => { closeSheet(true); undoDecline(h); }) : actionRow('x', "Decline: I can't make it", 'Your host will be told', () => confirmDecline(h), true));
     body.append(g);
-    body.append(el('p', {class:'foot', style:'padding:0', text:'Only the host can change the huddle itself. Co-hosts, alternative hosts and collaborators can decline, propose a time, or suggest people.'}));
+    body.append(el('p', {class:'foot', style:'padding:0', text:'Only the host can change the huddle itself. Co-hosts, alternative hosts and collaborators can decline, propose a time, or suggest collaborators.'}));
   });
 }
 function openProposeSheet(h){
@@ -4744,8 +4746,8 @@ function openAddPersonSheet(h){
   openSheet(host ? 'Add a collaborator' : 'Suggest a collaborator', (body, close) => {
     const people = [];
     const err = el('p', {class:'err', hidden:true, text:'Add at least one person.'});
-    body.append(el('div', {class:'stack'}, el('strong', {text:h.name}), el('span', {class:'muted small', text:host ? 'They will see it under their huddles.' : 'Your host approves new people before they are added.'})),
-      el('div', {}, capEl('People', 'Name or email'), inviteField(people, () => {})), err,
+    body.append(el('div', {class:'stack'}, el('strong', {text:h.name}), el('span', {class:'muted small', text:host ? 'They will see it under their huddles.' : 'Your host approves new collaborators before they are added.'})),
+      el('div', {}, capEl('Collaborators', 'Name or email'), inviteField(people, () => {})), err,
       btn(host ? 'Add' : 'Send to host', {kind:'accent big', icon:'people', onClick:async () => {
         if (!people.length){ err.hidden = false; return; }
         if (host){ await putHuddle(h, {invited:[...new Set((h.invited || []).concat(people))]}); toast('Added to ' + h.name + '.'); }
@@ -4769,7 +4771,7 @@ function joinBlocker(){
   const inviteGate = (st.inviteOnly || (st.classroom && st.classInviteOnly !== false)) && !hostish && !isInvitedMe(st) && !(st.roles || {})[me] && !S.people.has(me);
   if (inviteGate && st.classroom) return infoCard('school', 'This class is for invited students', 'Ask your teacher to add you to the class list.', [btn('Back to huddles', {kind:'accent big', onClick:goHome})]);
   if (inviteGate) return infoCard('lock', 'This huddle is invite only', 'Ask your host to add you to the invite list.', [btn('Back to huddles', {kind:'accent big', onClick:goHome})]);
-  if (st.locked && !hostish && !S.people.has(me)) return infoCard('lock', 'This huddle is locked', 'Your host has stopped new people from joining. Ask them to unlock it.', [btn('Back to huddles', {kind:'accent big', onClick:goHome})]);
+  if (st.locked && !hostish && !S.people.has(me)) return infoCard('lock', 'This huddle is locked', 'Your host has stopped new collaborators from joining. Ask them to unlock it.', [btn('Back to huddles', {kind:'accent big', onClick:goHome})]);
   if (!st.started && !hostish) return infoCard('cal', st.name, 'Starts ' + fmtWhen(st.scheduledAt) + '. You can join as soon as your host starts it. This page updates on its own.', [btn('Back to huddles', {onClick:goHome})]);
   return null;
 }
@@ -4808,7 +4810,7 @@ function joinView(){
     pass ? el('div', {class:'stack'}, el('label', {class:'label', for:'join-pass', text:'Passcode'}), pass) : null,
     err,
     btn(!st.started && hostish ? 'Start huddle now' : 'Join huddle', {kind:'accent big', onClick:join}),
-    !st.started && hostish ? el('p', {class:'muted small', style:'margin:0;text-align:center', text:'Starting early lets invited people in right away.'}) : null,
+    !st.started && hostish ? el('p', {class:'muted small', style:'margin:0;text-align:center', text:'Starting early lets invited collaborators in right away.'}) : null,
     S.live ? null : el('div', {class:'note-box'}, icon('info'), el('span', {text:'Demo: everything you do stays on this device. Nothing is shared or saved online.'})));
   setTimeout(() => { if (!f.value) f.focus(); }, 50);
   return el('div', {class:'shell'}, navbar(st.name), el('div', {class:'center-screen gutter'}, card));
@@ -4950,7 +4952,7 @@ function renderHeader(c){
   let subline;
   if (c === 'overview') subline = 'Main board · watching ' + curSpaces().length + ' Spaces';
   else if (sp && hostNow()) subline = 'Dropped into ' + spaceLabel(sp);
-  else if (isSpaceCtx(c)) subline = spaceLabel(sp) + ' · ' + membersOf(c).length + ' people';
+  else if (isSpaceCtx(c)) subline = spaceLabel(sp) + ' · ' + membersOf(c).length + ' collaborators';
   else subline = 'Main board · ' + hereCount() + ' here' + (S.state.classroom ? ' · Classroom' : '') + (S.state.locked ? ' · Locked' : '');
   const titleEl = amHost() && !S.ui.asCollab
     ? el('button', {type:'button', class:'title-btn', onclick:openSettingsSheet, 'aria-label':'Huddle settings: ' + S.state.name}, el('span', {text:S.state.name}), icon('pencil'))
@@ -4964,7 +4966,7 @@ function renderHeader(c){
     right.append(avs);
   }
   right.append(el('button', {type:'button', class:'me-chip', onclick:openRenameMe, 'aria-label':'Change your display name, now ' + myName()}, avatar(S.me.key), el('span', {class:'nm', text:myName()})));
-  right.append(withBadge(iconBtn('people', 'People' + (waitN ? ', ' + waitN + ' waiting' : '') + (handN ? ', ' + handN + ' hands raised' : ''), () => S.ui.drawer === 'people' ? closeDrawer() : openDrawer('people'), S.ui.drawer === 'people' ? 'on' : ''), waitN + handN, waitN ? '' : 'orange'));
+  right.append(withBadge(iconBtn('people', 'Collaborators' + (waitN ? ', ' + waitN + ' waiting' : '') + (handN ? ', ' + handN + ' hands raised' : ''), () => S.ui.drawer === 'people' ? closeDrawer() : openDrawer('people'), S.ui.drawer === 'people' ? 'on' : ''), waitN + handN, waitN ? '' : 'orange'));
   if (chatPolicy().on) right.append(withBadge(iconBtn('chat', 'Chat' + (unread ? ', ' + unread + ' unread' : ''), () => S.ui.drawer === 'chat' ? closeDrawer() : openDrawer('chat'), S.ui.drawer === 'chat' ? 'on' : ''), unread));
   if (S.ui.asCollab){
     right.append(btn('Exit preview', {kind:'pill', onClick:() => { S.ui.asCollab = false; S.ui.previewSpace = null; scheduleRender(); }}));
@@ -4990,8 +4992,8 @@ function renderBanners(c){
   const want = [];
   if (!S.live) want.push(['offline', () => banner('', 'info', 'Demo: everything you do stays on this device. Nothing is shared or saved online.')]);
   if (S.ui.asCollab){ const sp = S.ui.previewSpace ? S.spaces.get(S.ui.previewSpace) : null; want.push(['preview' + (S.ui.previewSpace || ''), () => banner('', 'flask', "You're previewing what a collaborator sees" + (sp ? ' in ' + spaceLabel(sp) : ' on the main board') + '. Changes you make still save.')]); }
-  if (!S.state.started && hostNow()) want.push(['notstarted', () => banner('warn', 'cal', 'This huddle is scheduled for ' + fmtWhen(S.state.scheduledAt) + ' and has not started. Invited people are waiting.', btn('Start now', {onClick:() => setState({started:true})}))]);
-  if (hostNow() && waitingKeys().length) want.push(['wait' + waitingKeys().length, () => banner('', 'people', waitingKeys().length + (waitingKeys().length === 1 ? ' person is' : ' people are') + ' in the waiting room.', btn('Review', {onClick:() => openDrawer('people')}))]);
+  if (!S.state.started && hostNow()) want.push(['notstarted', () => banner('warn', 'cal', 'This huddle is scheduled for ' + fmtWhen(S.state.scheduledAt) + ' and has not started. Invited collaborators are waiting.', btn('Start now', {onClick:() => setState({started:true})}))]);
+  if (hostNow() && waitingKeys().length) want.push(['wait' + waitingKeys().length, () => banner('', 'people', waitingKeys().length + (waitingKeys().length === 1 ? ' person is' : ' collaborators are') + ' in the waiting room.', btn('Review', {onClick:() => openDrawer('people')}))]);
   if (S.state.frozen){
     if (hostNow()) want.push(['frozenH', () => banner('warn', 'pause', 'Editing is paused for collaborators.', btn('Resume editing', {onClick:() => setState({frozen:false})}))]);
     else want.push(['frozen', () => banner('warn', 'pause', 'Your host paused editing. You can still look around.')]);
