@@ -3635,6 +3635,10 @@ function drawTeam(){
     st.name ? el('div', {class:'row'}, el('span', {text:'Activated'}), el('span', {class:'muted', text:licUsed() + ' of ' + orgSeats()})) : null,
     st.name && a.contract ? el('div', {class:'row'}, el('span', {text:'Contract'}), el('span', {class:'muted', style:'text-align:right', text:(a.seats || 0) + ' licenses at ' + money(a.price) + ' · ' + new Date(a.contract.start).toLocaleDateString() + ' to ' + new Date(a.contract.end).toLocaleDateString()})) : null),
     el('p', {class:'foot', text:'This prototype holds one organization at a time, so approving an application sets it up here. The full version keeps every organization separate.'})));
+  const iv = INDIV.list.filter(a => a.active);
+  out.push(el('div', {}, capEl('Individual plans', iv.length ? iv.length + ' total' : null), el('div', {class:'group'},
+    ...(iv.length ? iv.slice().sort((a, b) => b.at - a.at).map(a => el('div', {class:'row'}, el('span', {}, el('span', {text:a.name || a.email}), el('br'), el('small', {class:'muted', text:a.email})), el('span', {class:'muted', style:'text-align:right', text:(INDIV_PLANS[a.plan] || INDIV_PLANS.individual).label + ' \u00b7 ' + indivPrice(a.plan, a.cycle) + ' \u00b7 ' + (a.status === 'trial' ? 'Trial until ' + fmtDay(a.trialEnds) : a.status === 'canceled' ? 'Canceled' : 'Paying')})))
+      : [el('div', {class:'row'}, el('span', {class:'muted', text:'No individual sign-ups yet.'}))]))));
   out.push(el('div', {}, capEl('Huddle First\u2019s W-9'), el('div', {class:'group', style:'padding:12px 14px'},
     fileField('team-w9', TEAM.w9 ? 'Current W-9' : 'Upload your company\u2019s W-9', 'Organizations can download it while they register, for their vendor setup.', TEAM.w9, async m => { await put('orgfiles/hfw9', m || {}); toast(m ? 'W-9 saved.' : 'W-9 removed.'); }))));
   const groups = [['pending', 'Waiting for review'], ['approved', 'Approved'], ['declined', 'Declined']];
@@ -3775,6 +3779,7 @@ function needsActivation(){
   if (!ORG.settings.codeHash) return false;          // no organization code issued yet
   if (amAdmin() || amTeam()) return false; // admins and the Huddle First team
   if (isStudentMe()) return false;                   // students never need a license
+  if (myIndiv()) return false;                       // people on their own individual plan
   return !myActivation();
 }
 function activateView(){
@@ -3788,6 +3793,7 @@ function activateView(){
   const card = el('section', {class:'card signin', 'aria-label':'Activate your license'}, top, err,
     el('div', {class:'stack'}, el('label', {class:'label', for:'act-code', text:'License code'}), inp, el('span', {class:'muted small', text:'Your admin shares this code. It connects your account to your organization’s Huddle First licenses.'})),
     go,
+    el('p', {class:'muted small', style:'margin:0;text-align:center'}, 'No code? ', el('button', {type:'button', class:'link-btn', id:'act-indiv', style:'font-size:inherit;padding:0', text:'Sign up for yourself instead', onclick:openIndividual})),
     el('p', {class:'muted small', style:'margin:0;text-align:center'}, 'Signed in as ' + (S.me.email || 'you') + ' · ', el('button', {type:'button', class:'link-btn', style:'font-size:inherit;padding:0', text:'Use a different account', onclick:signOut})));
   return el('div', {class:'shell signin-bg'}, el('div', {class:'center-screen gutter'}, card));
 }
@@ -4055,6 +4061,85 @@ function trustLinks(){
   return el('nav', {class:'trust-links', 'aria-label':'About Huddle First'}, ...['privacy', 'terms', 'accessibility', 'security', 'support'].map(k => el('button', {type:'button', id:'trust-' + k, text:TRUST[k].title, onclick:() => openTrust(k)})));
 }
 
+/* ================= individual plans (people who sign up on their own, outside an organization) ================= */
+// Paid by card only, 30-day free trial, monthly or yearly. Organizations keep their licenses, POs and 3-year agreements.
+const INDIV_PLANS = {
+  individual:{label:'Individual', sub:'For anyone who runs huddles on their own', year:99, month:9.99},
+  educator:{label:'Educator', sub:'For teachers, tutors and professors buying for their own classes. Students join free.', year:79, month:7.99}};
+const TRIAL_DAYS = 30;
+const INDIV = {list:[], loaded:false};
+function subscribeIndiv(){
+  DB.collection('indiv').onSnapshot(q => { INDIV.list = q.docs.map(d => Object.assign({id:d.id}, d.data())); INDIV.loaded = true; if (S.screen === 'team') drawTeam(); scheduleRender(); }, onDbErr);
+}
+function myIndiv(){ return S.me.email ? INDIV.list.find(a => a.active && a.email === S.me.email) : null; }
+function indivPrice(p, c){ const P = INDIV_PLANS[p] || INDIV_PLANS.individual; return c === 'month' ? '$' + P.month.toFixed(2) + ' a month' : '$' + P.year + ' a year'; }
+function indivPending(){ try { return JSON.parse(lsGet('hf.indivPending') || 'null'); } catch(e){ return null; } }
+function fmtDay(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); }
+async function createIndiv(sel){
+  const email = S.me.email; if (!email) return false;
+  const t = now();
+  await put('indiv/a:' + email, {email, name:S.me.profileName || '', plan:sel.plan, cycle:sel.cycle, at:t, trialEnds:t + TRIAL_DAYS * 86400000, status:'trial', active:true});
+  INDIV.list = INDIV.list.filter(a => a.email !== email).concat({email, plan:sel.plan, cycle:sel.cycle, at:t, trialEnds:t + TRIAL_DAYS * 86400000, status:'trial', active:true});
+  lsSet('hf.indivPending', '');
+  return true;
+}
+// Called after sign-in: a plan picked before signing in is started now.
+async function finishPendingIndiv(){
+  const p = indivPending(); if (!p || !S.me.email || myIndiv()) { lsSet('hf.indivPending', ''); return; }
+  await createIndiv(p);
+  toast('Your ' + INDIV_PLANS[p.plan].label + ' plan is ready. Your free trial runs until ' + fmtDay(now() + TRIAL_DAYS * 86400000) + '.');
+}
+function openIndividual(){
+  const sel = Object.assign({plan:'individual', cycle:'year', teach:false}, indivPending() || {});
+  openSheet('Sign up for yourself', body => {
+    const draw = () => {
+      const P = INDIV_PLANS[sel.plan], err = el('div', {class:'signin-err', role:'alert', hidden:true});
+      const planOpt = k => el('label', {class:'chk-row', for:'iv-plan-' + k}, el('input', {type:'radio', name:'iv-plan', id:'iv-plan-' + k, checked:sel.plan === k || null, onchange:() => { sel.plan = k; draw(); }}),
+        el('span', {}, el('b', {text:INDIV_PLANS[k].label + ' · ' + indivPrice(k, sel.cycle)}), el('br'), el('small', {class:'muted', text:INDIV_PLANS[k].sub})));
+      const cyc = el('div', {class:'seg', role:'radiogroup', 'aria-label':'Billing'}, ...[['year', 'Yearly'], ['month', 'Monthly']].map(([v, t]) => el('button', {type:'button', id:'iv-cycle-' + v, role:'radio', 'aria-checked':String(sel.cycle === v), text:t, onclick:() => { sel.cycle = v; draw(); }})));
+      const save = sel.cycle === 'year' ? Math.round((1 - P.year / (P.month * 12)) * 100) : 0;
+      const go = async (k) => {
+        err.hidden = true;
+        if (sel.plan === 'educator' && !sel.teach){ err.replaceChildren(el('b', {text:'Confirm that you teach.'}), el('span', {text:' The Educator plan is for people buying for their own classes.'})); err.hidden = false; return; }
+        if (signedIn() && S.me.email){
+          if (myIndiv()){ closeSheet(true); toast('You already have a plan.'); return; }
+          await createIndiv(sel); closeSheet(true); toast('Your ' + P.label + ' plan is ready. Your free trial runs until ' + fmtDay(now() + TRIAL_DAYS * 86400000) + '.'); goHome(); return;
+        }
+        lsSet('hf.indivPending', JSON.stringify(sel)); closeSheet(true); toast('Sign in with Google or Microsoft to finish.');
+        const b = $('#signin-' + k); if (b) b.click();
+      };
+      body.replaceChildren(
+        el('p', {class:'muted', style:'margin:0', text:'Use Huddle First without an organization. Free for ' + TRIAL_DAYS + ' days, then billed to your card. Cancel anytime before the trial ends and you won’t be charged.'}),
+        err,
+        el('div', {class:'stack'}, capEl('Plan'), el('div', {class:'group', style:'padding:6px 14px'}, planOpt('individual'), planOpt('educator'))),
+        sel.plan === 'educator' ? el('label', {class:'chk-row', for:'iv-teach'}, el('input', {type:'checkbox', id:'iv-teach', checked:sel.teach || null, onchange:e => { sel.teach = e.target.checked; }}), el('span', {text:'I teach in a school, college or tutoring program, and I’m buying for my own classes.'})) : null,
+        el('div', {class:'stack'}, capEl('Billing'), cyc, el('span', {class:'muted small', text:indivPrice(sel.plan, sel.cycle) + (save ? ' (save ' + save + '% compared with monthly)' : '') + ' after your free trial. Prices in US dollars, plus any sales tax.'})),
+        el('div', {class:'group', style:'padding:12px 14px;display:flex;flex-direction:column;gap:6px'}, el('b', {text:'Included'}),
+          el('span', {class:'muted small', text:'Unlimited huddles and boards · Spaces for small groups · Polls, voting and live captions · AI summaries · PDF and image export' + (sel.plan === 'educator' ? ' · Free accounts for your students' : '')})),
+        el('p', {class:'muted small', style:'margin:0', text:'You’ll add a card in a secure checkout after you sign in. Huddle First never sees or stores your card number.'}),
+        signedIn() && S.me.email
+          ? btn('Start my free trial', {kind:'accent big', id:'iv-start', onClick:() => go()})
+          : el('div', {class:'stack'}, btn('Start with Google', {kind:'accent big', id:'iv-google', onClick:() => go('google')}), btn('Start with Microsoft', {kind:'big', id:'iv-ms', onClick:() => go('microsoft')})),
+        el('p', {class:'muted small', style:'margin:0;text-align:center', text:'Part of a school, district or business? Ask your admin for your organization’s license code instead.'}));
+    };
+    draw();
+  });
+}
+function cancelIndiv(){
+  const m = myIndiv(); if (!m) return;
+  openAlert('Cancel your plan?', m.status === 'trial' ? 'You won’t be charged. You can keep using Huddle First until ' + fmtDay(m.trialEnds) + '.' : 'Your plan stays active until the end of your billing period.', 'Cancel plan',
+    async () => { const y = Object.assign({}, m, {status:'canceled', canceledAt:now()}); delete y.id; await put('indiv/a:' + m.email, y); Object.assign(m, {status:'canceled'}); toast('Your plan is canceled.'); openAccountSheet(); });
+}
+function indivAccountGroup(){
+  const m = myIndiv(); if (!m) return null;
+  const P = INDIV_PLANS[m.plan] || INDIV_PLANS.individual;
+  const status = m.status === 'canceled' ? 'Canceled · access until ' + fmtDay(m.trialEnds) : m.status === 'trial' ? 'Free trial until ' + fmtDay(m.trialEnds) + ', then ' + indivPrice(m.plan, m.cycle) : 'Renews at ' + indivPrice(m.plan, m.cycle);
+  return el('div', {class:'group'},
+    el('div', {class:'row'}, el('span', {text:'Plan'}), el('span', {class:'muted', text:P.label + (m.cycle === 'month' ? ', monthly' : ', yearly')})),
+    el('div', {class:'row'}, el('span', {text:'Status'}), el('span', {class:'muted', style:'text-align:right', text:status})),
+    el('div', {class:'row', style:'gap:8px;flex-wrap:wrap'}, btn('Manage payment', {kind:'sm', id:'iv-billing', onClick:() => toast('Card payments open in a secure checkout in the full version.')}), m.status !== 'canceled' ? btn('Cancel plan', {kind:'sm', id:'iv-cancel', onClick:cancelIndiv}) : null));
+}
+
 /* ================= demo mode (off claude.ai): fake organizations and a role switcher ================= */
 const DEMO = {role:null, seeded:false};
 const DOM = 'lincolnusd.org';
@@ -4063,7 +4148,8 @@ const DEMO_ROLES = {
   admin:{key:'demo-admin', email:'dana.reyes@' + DOM, name:'Dana Reyes', label:'Organization admin · Level 1', sub:'Lincoln Unified · Director of Technology'},
   teacher:{key:'demo-ana', email:'ana.rivera@' + DOM, name:'Ana Rivera', label:'Teacher · Level 2', sub:'Lincoln High · license active, 3 classes'},
   newteacher:{key:'demo-cara', email:'cara.lee@' + DOM, name:'Cara Lee', label:'New teacher · Level 2', sub:'Lincoln High · hasn’t activated a license yet'},
-  student:{key:'demo-maya', email:'maya.diaz@' + DOM, name:'Maya Diaz', label:'Student', sub:'Grade 10 · joins huddles she’s invited to'}};
+  student:{key:'demo-maya', email:'maya.diaz@' + DOM, name:'Maya Diaz', label:'Student', sub:'Grade 10 · joins huddles she’s invited to'},
+  individual:{key:'demo-jordan', email:'jordan.park.tutor@gmail.com', name:'Jordan Park', label:'Individual plan · Educator', sub:'Independent tutor · free trial, no organization'}};
 function demoIdentity(r){
   const p = DEMO_ROLES[r]; DEMO.role = r;
   S.me.key = p.key; S.me.email = p.email; S.me.profileName = p.name; S.me.canEdit = true; S.me.isOwner = r === 'team';
@@ -4096,6 +4182,8 @@ async function demoSeed(){
   await saveAdminSettings({classes, seats:40, price:80, contract:{appId:'demo', start, end:end.getTime(), termYears:3, etfShare:.5, annual:3200, signedBy:{name:'Dana Reyes', title:'Director of Technology', at:start}, contact:{name:'Dana Reyes', title:'Director of Technology', email:DEMO_ROLES.admin.email, phone:''}}});
   await publishDirectory(); await issueCode();
   for (const e of [ana, 'marcus.okafor@' + DOM, 'pat.moss@' + DOM]) await put('orgact/a:' + e, {email:e, name:'', at:now() - 20 * day, active:true, codeVersion:1});
+  await put('indiv/a:jordan.park.tutor@gmail.com', {email:'jordan.park.tutor@gmail.com', name:'Jordan Park', plan:'educator', cycle:'year', at:now() - 6 * day, trialEnds:now() + 24 * day, status:'trial', active:true});
+  await put('indiv/a:sam.whitfield@outlook.com', {email:'sam.whitfield@outlook.com', name:'Sam Whitfield', plan:'individual', cycle:'month', at:now() - 40 * day, trialEnds:now() - 10 * day, status:'paying', active:true});
   await logAdmin('Huddle First approved the agreement and issued the license code');
   // Ana's huddles
   demoIdentity('teacher');
@@ -4265,6 +4353,8 @@ function signinView(){
     appStatusLine(),
     viaLink ? null : el('div', {class:'or'}, el('span', {text:'New to Huddle First?'})),
     viaLink ? null : btn('Get started with your organization\u2019s Huddle First account', {kind:'big', id:'createOrgBtn', onClick:openCreateOrg}),
+    viaLink ? null : btn('Sign up for yourself', {kind:'big', id:'indivBtn', onClick:openIndividual}),
+    viaLink ? null : el('p', {class:'muted small', style:'margin:-4px 0 0;text-align:center', text:'Individual plans from $79 a year, free for ' + TRIAL_DAYS + ' days.'}),
     el('div', {class:'note-box'}, icon('info'), el('span', {text:S.live ? 'Prototype: both buttons sign you in with the account you use for Claude' + (S.me.email ? ' (' + S.me.email + ')' : '') + '. The full version opens the Google or Microsoft sign-in page.' : 'Demo: both buttons sign you in as ' + (S.me.profileName || 'the demo person') + '. Use the Demo button at the bottom right to switch who you are.'})));
   return el('div', {class:'shell signin-bg'}, el('div', {class:'center-screen gutter'}, card,
     el('p', {class:'muted small', style:'margin:0', text:'Every big idea starts together.'}), trustLinks()));
@@ -4281,7 +4371,7 @@ async function startSignin(k, err){
   await sleep(700);
   const reset = () => { document.querySelectorAll('.prov, #signin-guest').forEach(x => x.disabled = false); b.lastChild.textContent = label; b.classList.remove('busy'); };
   const email = S.me.email || '';
-  if (orgActive() && email && !dirByEmail(email) && !amAdmin() && !orgDomainOk(email)){
+  if (orgActive() && email && !dirByEmail(email) && !amAdmin() && !orgDomainOk(email) && !indivPending() && !INDIV.list.some(a => a.email === email)){
     reset(); err.hidden = false;
     err.replaceChildren(el('b', {text:email + " isn't part of " + (ORG.settings.name || 'your organization') + '.'}), el('span', {text:' Sign in with your ' + ((ORG.settings.domains || [])[0] ? '@' + ORG.settings.domains[0] + ' ' : '') + 'account, or ask your admin to add you.'}));
     return;
@@ -4292,6 +4382,7 @@ function finishSignin(info){
   info.at = now(); lsSet('hf.signin', JSON.stringify(info)); lsSet('hf.welcomed', '1');
   const d = dirByEmail(info.email), nm = (d && d.name) || info.name;
   if (info.provider !== 'guest' && nm) toast('Welcome, ' + nm.split(' ')[0] + '.');
+  if (info.provider !== 'guest' && indivPending()) finishPendingIndiv();
   if (/^#h-/.test(location.hash || '')){ S.screen = 'home'; route(); } else goHome();
 }
 function signOut(){
@@ -4304,6 +4395,8 @@ function openAccountSheet(){
   openSheet('Account', body => {
     body.append(el('div', {class:'prow', style:'padding:4px 0'}, avatar(S.me.key), el('div', {class:'grow'}, el('b', {text:(d && d.name) || S.me.profileName || 'You'}), el('span', {class:'muted small', text:(si.email || S.me.email || '') + (si.provider && PROVIDERS[si.provider] ? ' · ' + PROVIDERS[si.provider] + ' account' : si.provider === 'guest' ? ' · Guest' : '')}))),
       d || amAdmin() ? el('div', {class:'group'}, el('div', {class:'row'}, el('span', {text:'Access'}), el('span', {class:'muted', text:amAdmin() ? 'Level 1 · Organization admin' : (d && d.kind === 'student') ? 'Student' : 'Level 2'})), el('div', {class:'row'}, el('span', {text:'Organization'}), el('span', {class:'muted', text:ORG.settings.name || '—'})), d ? el('div', {class:'row'}, el('span', {text:'Role'}), el('span', {class:'muted', text:({teacher:'Teacher', admin:'Administrator', support:'Instructional support', staff:'Staff', student:'Student'})[d.role] || 'Staff'})) : null, d && d.kind === 'staff' ? el('div', {class:'row'}, el('span', {text:'License'}), el('span', {class:'muted', text:hasLicense(d.email) ? 'Active' : 'Not activated'})) : null) : null,
+      indivAccountGroup(),
+      !myIndiv() && !amAdmin() && !amTeam() && !myActivation() && !isStudentMe() ? btn('Sign up for yourself', {kind:'big', id:'acctIndiv', onClick:openIndividual}) : null,
       amTeam() ? btn('Huddle First team console', {kind:'big', icon:'shield', id:'teamBtn', onClick:() => { closeSheet(true); try { location.hash = 'team'; } catch(e){ openTeam(); } }}) : null,
       btn('Sign out', {kind:'big', id:'signOutBtn', onClick:signOut}));
   });
@@ -5166,7 +5259,7 @@ async function init(){
   if (!USER) canEdit = true;
   S.me = {key, canEdit, isOwner, profileName:pname, email:pemail};
   if (canEdit) ORG.preview = lsGet('hf.previewTeacher') || null;
-  subscribeOrg(); subscribeTeam(); subscribeActs();
+  subscribeOrg(); subscribeTeam(); subscribeActs(); subscribeIndiv();
   if (!S.live){ try { await demoInit(); } catch(e){ console.error(e); } }
   DB.collection('hreq').onSnapshot(q => { S.requests = q.docs.map(d => Object.assign({id:d.id}, d.data())); scheduleRender(); }, onDbErr);
   DB.collection('hstate').onSnapshot(q => { S.huddles = new Map(q.docs.map(d => [d.id, Object.assign({id:d.id}, d.data())])); S.huddlesLoaded = true; if (!S.ui.purged){ S.ui.purged = true; purgeOldTrash(); } scheduleRender(); }, onDbErr);
